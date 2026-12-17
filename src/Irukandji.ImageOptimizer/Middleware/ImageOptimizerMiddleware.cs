@@ -5,6 +5,8 @@ using System.Threading.Tasks;
 using Irukandji.ImageOptimizer.Configuration;
 using Irukandji.ImageOptimizer.Logging;
 using Irukandji.ImageOptimizer.Services;
+using MediaBrowser.Controller.Entities;
+using MediaBrowser.Controller.Library;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.Net.Http.Headers;
@@ -22,11 +24,13 @@ namespace Irukandji.ImageOptimizer.Middleware
     {
         private readonly RequestDelegate _next;
         private readonly ImageOptimizerService _optimizer;
+        private readonly ILibraryManager _libraryManager;
 
-        public ImageOptimizerMiddleware(RequestDelegate next, ImageOptimizerService optimizer)
+        public ImageOptimizerMiddleware(RequestDelegate next, ImageOptimizerService optimizer, ILibraryManager libraryManager)
         {
             _next = next;
             _optimizer = optimizer;
+            _libraryManager = libraryManager;
         }
 
         public async Task InvokeAsync(HttpContext context)
@@ -38,6 +42,14 @@ namespace Irukandji.ImageOptimizer.Middleware
 
             if (config == null)
             {
+                await _next(context).ConfigureAwait(false);
+                return;
+            }
+
+            if (config.EnableOnTheFlyTranscoding && config.OptimizePhotoViewer && HttpMethods.IsGet(method)
+                && path.EndsWith("/Download", StringComparison.OrdinalIgnoreCase))
+            {
+                TryRewritePhotoViewerDownload(context, path, config);
                 await _next(context).ConfigureAwait(false);
                 return;
             }
@@ -99,6 +111,54 @@ namespace Irukandji.ImageOptimizer.Middleware
             catch (Exception ex)
             {
                 PluginLogger.LogWarning("Image query rewrite failed; passing the request through unchanged", ex);
+            }
+        }
+
+        /// <summary>
+        /// Photo viewer: a browser loading <c>/Items/{id}/Download</c> as an image (Sec-Fetch-Dest: image) gets the photo
+        /// through Jellyfin's image engine instead of the original file. Anything else passes through untouched.
+        /// </summary>
+        private void TryRewritePhotoViewerDownload(HttpContext context, string path, PluginConfiguration config)
+        {
+            try
+            {
+                var request = context.Request;
+                bool isMobile = ImageRequestRewriter.IsMobileRequest(request, config);
+                if (!ImageRequestRewriter.TryRewritePhotoViewerDownload(
+                        request.Method,
+                        path,
+                        request.Headers,
+                        request.Query,
+                        id => _libraryManager?.GetItemById(id) is Photo,
+                        ImageRequestRewriter.AcceptsWebp(request),
+                        isMobile,
+                        config,
+                        out var newPath,
+                        out var newQuery))
+                {
+                    return;
+                }
+
+                request.Path = newPath;
+                request.QueryString = newQuery;
+
+                context.Response.OnStarting(() =>
+                {
+                    // The same URL returns the original file for a real download: caches must keep them apart.
+                    context.Response.Headers.Append(HeaderNames.Vary, "Sec-Fetch-Dest");
+                    if (config.EnableClientProfiling)
+                    {
+                        context.Response.Headers.Append(HeaderNames.Vary, HeaderNames.UserAgent);
+                    }
+
+                    return Task.CompletedTask;
+                });
+
+                PluginLogger.LogDebug($"Photo viewer download {path} served through the image pipeline");
+            }
+            catch (Exception ex)
+            {
+                PluginLogger.LogWarning("Photo viewer rewrite failed; passing the download through unchanged", ex);
             }
         }
 

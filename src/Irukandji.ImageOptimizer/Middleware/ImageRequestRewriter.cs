@@ -36,6 +36,11 @@ namespace Irukandji.ImageOptimizer.Middleware
             @"/(?:Users|Items)/[^/]+/Images/[^/]+(?:/\d+)?$|/UserImage$",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
+        // GET /Items/{id}/Download, keeping any BaseUrl prefix. The web client's photo viewer loads photos through it.
+        private static readonly Regex DownloadPath = new Regex(
+            @"^(?<prefix>.*)/Items/(?<id>[^/]+)/Download$",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
+
         private static readonly Regex TrickplayTilePath = new Regex(
             @"/Videos/[^/]+/Trickplay/\d+/\d+\.jpg$",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
@@ -99,6 +104,69 @@ namespace Irukandji.ImageOptimizer.Middleware
         {
             return request.Headers.Accept.ToString().Contains("image/webp", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(request.Query["accept"].ToString(), "webp", StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
+        /// jellyfin-web's photo viewer loads a photo through <c>/Items/{id}/Download</c> (the original file) whenever the
+        /// user may download. The viewer's download button uses the very same URL, so the two are told apart by
+        /// <c>Sec-Fetch-Dest</c>: the browser sends <c>image</c> only when the URL is loaded as an image.
+        /// Only then, and only for photos, the request is pointed at <c>/Items/{id}/Images/Primary</c> with the usual caps.
+        /// Images/Primary is anonymous in Jellyfin, so this widens no access. The original query (with its api_key)
+        /// is dropped.
+        /// </summary>
+        /// <returns>True when the request should be rewritten to <paramref name="newPath"/> + <paramref name="newQuery"/>.</returns>
+        public static bool TryRewritePhotoViewerDownload(
+            string method,
+            string path,
+            IHeaderDictionary headers,
+            IQueryCollection query,
+            Func<Guid, bool> isPhoto,
+            bool acceptsWebp,
+            bool isMobile,
+            PluginConfiguration config,
+            out string newPath,
+            out QueryString newQuery)
+        {
+            newPath = null;
+            newQuery = QueryString.Empty;
+
+            if (config == null
+                || !config.EnableOnTheFlyTranscoding
+                || !config.OptimizePhotoViewer
+                || !HttpMethods.IsGet(method))
+            {
+                return false;
+            }
+
+            var match = DownloadPath.Match(path ?? string.Empty);
+            if (!match.Success)
+            {
+                return false;
+            }
+
+            if (!string.Equals(headers?["Sec-Fetch-Dest"].ToString(), "image", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            if (query != null
+                && query.TryGetValue("bypassOptimizer", out var bypass)
+                && string.Equals(bypass.ToString(), "true", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            if (!Guid.TryParse(match.Groups["id"].Value, out var itemId) || isPhoto == null || !isPhoto(itemId))
+            {
+                return false;
+            }
+
+            string imagePath = match.Groups["prefix"].Value + "/Items/" + match.Groups["id"].Value + "/Images/Primary";
+            var rewritten = RewriteQuery(imagePath, new QueryCollection(), acceptsWebp, isMobile, config);
+
+            newPath = imagePath;
+            newQuery = rewritten ?? QueryString.Empty;
+            return true;
         }
 
         /// <summary>

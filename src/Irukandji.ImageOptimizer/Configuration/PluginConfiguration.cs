@@ -15,6 +15,12 @@ namespace Irukandji.ImageOptimizer.Configuration
         /// </summary>
         public bool EnableTrickplayRecompression { get; set; } = false;
 
+        /// <summary>
+        /// Serve photos opened in the web client's viewer (which loads <c>/Items/{id}/Download</c> as an image)
+        /// through Jellyfin's image engine with the usual caps. Real downloads still get the original file.
+        /// </summary>
+        public bool OptimizePhotoViewer { get; set; } = true;
+
         // General Controls
         public bool LogCodecWarnings { get; set; } = true;
         public bool ConvertPngToJpg { get; set; } = true;
