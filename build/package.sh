@@ -15,6 +15,7 @@ BASE_URL="${1:-https://github.com/taku-nm/irukandji-image-optimizer-rewrite/rele
 VERSION="$(sed -n 's/^version: *"\(.*\)"/\1/p' "$ROOT/build.yaml")"
 TARGET_ABI="$(sed -n 's/^targetAbi: *"\(.*\)"/\1/p' "$ROOT/build.yaml")"
 GUID="$(sed -n 's/^guid: *"\(.*\)"/\1/p' "$ROOT/build.yaml")"
+OWNER="$(sed -n 's/^owner: *"\(.*\)"/\1/p' "$ROOT/build.yaml")"
 NAME="Irukandji Image Optimizer"
 BASE_URL="${BASE_URL//__VERSION__/$VERSION}"
 TIMESTAMP="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
@@ -33,7 +34,7 @@ cat > "$OUT/plugin/meta.json" <<JSON
   "guid": "$GUID",
   "name": "$NAME",
   "overview": "Smaller images for Jellyfin.",
-  "owner": "TheDMV2",
+  "owner": "$OWNER",
   "targetAbi": "$TARGET_ABI",
   "timestamp": "$TIMESTAMP",
   "version": "$VERSION",
@@ -54,7 +55,7 @@ cat > "$OUT/manifest.json" <<JSON
     "name": "$NAME",
     "description": "Recompresses and right-sizes Jellyfin images on the fly and in batch.",
     "overview": "Smaller images for Jellyfin.",
-    "owner": "TheDMV2",
+    "owner": "$OWNER",
     "category": "General",
     "versions": [
       {

@@ -1,10 +1,10 @@
 # Jellyfin Plugin Repository Manager (jprm) metadata.
 name: "Irukandji Image Optimizer"
 guid: "a8d36d61-d8b4-4b3f-8c5c-bdc3b98d7122"
-version: "2.0.0.0"
+version: "2.0.0.1"
 targetAbi: "12.4.0.0"
 framework: "net10.0"
-owner: "TheDMV2"
+owner: "taku-nm"
 overview: "Smaller images for Jellyfin: on-the-fly quality and size caps, metadata download recompression, and a batch sweeper."
 description: >
   Lowers the quality and caps the size of images Jellyfin serves (via Jellyfin's own
@@ -14,6 +14,7 @@ category: "General"
 artifacts:
   - "Irukandji.ImageOptimizer.dll"
 changelog: >
+  2.0.0.1: Plugin owner is now taku-nm.
   2.0.0.0: Jellyfin 12.4 / .NET 10. Admin-only API. Request rewriting instead of double
   encoding. Sweeper keeps file formats, never resizes trickplay, skips animated images,
   atomic writes, working Undo/Purge/Reset. EXIF orientation, encoder options honoured.
