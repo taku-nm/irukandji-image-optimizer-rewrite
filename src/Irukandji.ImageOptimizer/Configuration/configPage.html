@@ -1,0 +1,2051 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Irukandji Image Optimizer Configuration</title>
+</head>
+<body>
+    <div id="imageOptimizerConfigPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-button,emby-input,emby-checkbox">
+        <style>
+            /* Navigation Tabs Styles */
+            .optimizer-tabs {
+                display: flex;
+                overflow-x: auto;
+                white-space: nowrap;
+                border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+                margin-bottom: 1.5em;
+                scrollbar-width: none;
+            }
+            .optimizer-tabs::-webkit-scrollbar {
+                display: none;
+            }
+            .optimizer-tab-button {
+                background: none !important;
+                border: none !important;
+                border-bottom: 3px solid transparent !important;
+                color: rgba(255, 255, 255, 0.6) !important;
+                padding: 1em 1.5em !important;
+                font-weight: bold !important;
+                cursor: pointer;
+                box-shadow: none !important;
+                border-radius: 0 !important;
+                margin: 0 !important;
+            }
+            .optimizer-tab-button.active {
+                color: #ffcc00 !important;
+                border-bottom-color: #ffcc00 !important;
+            }
+
+            /* Ultra-compact Spacing Overrides */
+            .compact-block {
+                margin-bottom: 1em;
+            }
+            .checkboxContainer {
+                margin: 0.5em 0 !important;
+            }
+            .inputContainer {
+                margin: 0.6em 0 !important;
+            }
+            .fieldDescription {
+                font-size: 0.85em;
+                color: rgba(255, 255, 255, 0.5);
+                margin-top: 0.25em;
+            }
+
+            /* Responsive Parameter Grid Rows */
+            .optimizer-grid {
+                display: grid;
+                grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+                gap: 1.2em;
+                margin-bottom: 1.2em;
+            }
+            .optimizer-column {
+                padding: 1em 1.2em;
+                background: rgba(0, 0, 0, 0.2);
+                border-radius: 6px;
+                border: 1px solid rgba(255, 255, 255, 0.04);
+            }
+            .optimizer-column h3 {
+                margin-top: 0;
+                margin-bottom: 0.8em;
+                border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+                padding-bottom: 0.4em;
+                font-size: 1.05em;
+                font-weight: bold;
+                color: #ffcc00;
+            }
+
+            /* Compact Parameter Flex Lines */
+            .inline-setting-row {
+                display: flex;
+                align-items: center;
+                flex-wrap: wrap;
+                gap: 1em;
+                margin-bottom: 0.6em;
+            }
+            .inline-setting-row:last-child {
+                margin-bottom: 0;
+            }
+            .compact-numeric-wrapper {
+                width: 90px;
+                flex-shrink: 0;
+            }
+            .compact-numeric-wrapper input {
+                text-align: center;
+            }
+
+            /* Left-Aligned Tab Save Actions */
+            .form-actions-row {
+                margin-top: 1.8em;
+                border-top: 1px solid rgba(255, 255, 255, 0.08);
+                padding-top: 1.2em;
+                display: flex;
+                align-items: center;
+                gap: 1.5em;
+            }
+            .dirty-notice {
+                color: #ffaa00;
+                font-weight: bold;
+                font-size: 0.95em;
+                display: none;
+            }
+
+            /* Table and UI lists */
+            .scrollable-results-box {
+                max-height: 350px;
+                overflow-y: auto;
+                border: 1px solid rgba(255, 255, 255, 0.08);
+                border-radius: 4px;
+                background-color: rgba(0, 0, 0, 0.2);
+            }
+            .benchmark-results-table {
+                width: 100%;
+                border-collapse: collapse;
+                margin-top: 1em;
+                font-size: 0.95em;
+            }
+            .benchmark-results-table th, .benchmark-results-table td {
+                padding: 0.6em;
+                border: 1px solid rgba(255, 255, 255, 0.06);
+                text-align: left;
+            }
+            .benchmark-results-table th {
+                background-color: rgba(255, 255, 255, 0.04);
+                font-weight: bold;
+            }
+
+            .summary-totals-box {
+                margin-top: 1.2em;
+                padding: 1.2em;
+                background-color: rgba(255, 255, 255, 0.05);
+                font-weight: bold;
+                border: 1px solid rgba(255, 255, 255, 0.1);
+                border-radius: 4px;
+                font-size: 1.05em;
+            }
+            .explorer-link {
+                display: block;
+                padding: 0.5em;
+                background-color: rgba(255, 255, 255, 0.05);
+                border-radius: 4px;
+                text-decoration: none;
+                color: #ffcc00 !important;
+                font-weight: bold;
+                border: 1px solid rgba(255, 255, 255, 0.05);
+            }
+            .explorer-link:hover {
+                background-color: rgba(255, 255, 255, 0.1);
+            }
+
+            /* Mobile Viewport Adapters */
+            @media (max-width: 768px) {
+                .optimizer-grid {
+                    grid-template-columns: 1fr;
+                    gap: 1em;
+                }
+                .inline-setting-row {
+                    flex-direction: column;
+                    align-items: flex-start;
+                    gap: 0.4em;
+                }
+                .compact-numeric-wrapper {
+                    width: 100%;
+                }
+                .form-actions-row {
+                    flex-direction: column;
+                    align-items: stretch;
+                    gap: 0.6em;
+                }
+                .dirty-notice {
+                    text-align: center;
+                }
+            }
+        </style>
+
+        <div data-role="content">
+            <div class="content-primary">
+                <h1>Irukandji Image Optimizer</h1>
+
+                <!-- Loader Warning Banner -->
+                <div id="initWarningBanner" class="paper-block" style="display: none; background-color: #ffcccc; color: #cc0000; padding: 1.2em; margin-bottom: 1.5em; border-left: 5px solid #cc0000; border-radius: 4px;">
+                    <h3><strong>Warning: Plugin Loader Failure</strong></h3>
+                    <p id="initWarningText"></p>
+                </div>
+
+                <!-- Swipeable Tab Bar -->
+                <div class="optimizer-tabs">
+                    <button is="emby-button" type="button" class="optimizer-tab-button active" data-tab="tab-core">Core Modules</button>
+                    <button is="emby-button" type="button" class="optimizer-tab-button" data-tab="tab-rules">Rules & Profiles</button>
+                    <button is="emby-button" type="button" class="optimizer-tab-button" data-tab="tab-sweeper">Library Sweeper</button>
+                    <button is="emby-button" type="button" class="optimizer-tab-button" data-tab="tab-labs">Test Labs</button>
+                </div>
+
+                <form id="imageOptimizerForm">
+                    
+                    <!-- TAB 1: CORE MODULES -->
+                    <div id="tab-core" class="optimizer-tab-content">
+                        <h2>Core Optimization Engines</h2>
+                        
+                        <div class="checkboxContainer checkboxContainer-withDescription">
+                            <label>
+                                <input type="checkbox" id="chkEnableOnTheFlyTranscoding" name="EnableOnTheFlyTranscoding" is="emby-checkbox" checked />
+                                <span id="lblEnableOnTheFlyText" style="font-weight: bold;">Enable On-The-Fly client image transcoding</span>
+                            </label>
+                            <div class="fieldDescription">Optimize, format, and scale images in real-time when served to client applications. Drastically improves web and mobile responsiveness. (Enabled by default)</div>
+                        </div>
+
+                        <div class="checkboxContainer checkboxContainer-withDescription compact-block">
+                            <label>
+                                <input type="checkbox" id="chkEnableMetadataAvatarTranscoding" name="EnableMetadataAvatarTranscoding" is="emby-checkbox" checked />
+                                <span id="lblEnableMetadataText" style="font-weight: bold;">Enable local Metadata/Avatar transcoding</span>
+                            </label>
+                            <div class="fieldDescription">Compress, resize, and rewrite original metadata images saved to your disk as they are downloaded, and optimize custom avatars upon upload. Disable this if you prefer keeping untouched, high-resolution source files on your server storage. (Enabled by default)</div>
+                        </div>
+
+                        <h2>Sidebar Integration</h2>
+                        <div class="checkboxContainer checkboxContainer-withDescription">
+                            <label>
+                                <input type="checkbox" id="chkEnableInSidebar" name="EnableInSidebar" is="emby-checkbox" />
+                                <span>Show Shortcut in Main Navigation Sidebar</span>
+                            </label>
+                            <div class="fieldDescription">Pin a direct navigation link for this configuration dashboard in Jellyfin's main administration sidebar. (Requires server restart to apply)</div>
+                        </div>
+
+                        <!-- TAB-SPECIFIC INTEGRATED SAVE ROW -->
+                        <div class="form-actions-row">
+                            <button is="emby-button" type="submit" class="raised button-submit">Save Settings</button>
+                            <span class="dirty-notice lblDirtyNotice">⚠️ Unsaved configuration edits detected</span>
+                        </div>
+                    </div>
+
+                    <!-- TAB 2: RULES & PROFILES -->
+                    <div id="tab-rules" class="optimizer-tab-content" style="display: none;">
+                        <h2>Conversion Triggers</h2>
+                        <div class="checkboxContainer checkboxContainer-withDescription">
+                            <label>
+                                <input type="checkbox" id="chkConvertPngToJpg" name="ConvertPngToJpg" is="emby-checkbox" checked />
+                                <span>Convert PNG to JPG</span>
+                            </label>
+                            <div class="fieldDescription">Transform non-transparent PNG files to JPG to significantly lower space.</div>
+                        </div>
+
+                        <div class="checkboxContainer checkboxContainer-withDescription compact-block">
+                            <label>
+                                <input type="checkbox" id="chkConvertToWebpForTransparent" name="ConvertToWebpForTransparent" is="emby-checkbox" checked />
+                                <span>Convert Transparent PNG to WebP</span>
+                            </label>
+                            <div class="fieldDescription">Convert transparent PNGs to WebP to maintain transparency. If disabled, they remain optimized PNGs.</div>
+                        </div>
+
+                        <h2>Encoder Specifications</h2>
+                        <div class="optimizer-grid">
+                            
+                            <!-- JPEG Settings Column -->
+                            <div class="optimizer-column">
+                                <h3>JPEG Parameters</h3>
+                                <div class="inline-setting-row">
+                                    <div class="compact-numeric-wrapper">
+                                        <input is="emby-input" type="number" id="txtJpegQuality" name="JpegQuality" label="Quality" min="1" max="100" value="75" required />
+                                    </div>
+                                    <div class="checkboxContainer">
+                                        <label>
+                                            <input type="checkbox" id="chkJpegProgressive" name="JpegProgressive" is="emby-checkbox" disabled />
+                                            <span>Progressive (unsupported)</span>
+                                        </label>
+                                    </div>
+                                </div>
+                                <div class="fieldDescription">Target visual quality for processed JPEG assets. Jellyfin's Skia encoder can only write baseline JPEGs, so the Progressive option has no effect. (Default: 75)</div>
+                            </div>
+
+                            <!-- WebP Settings Column -->
+                            <div class="optimizer-column">
+                                <h3>WebP Parameters</h3>
+                                <div class="inline-setting-row">
+                                    <div class="compact-numeric-wrapper">
+                                        <input is="emby-input" type="number" id="txtWebpQuality" name="WebpQuality" label="Quality" min="1" max="100" value="60" required />
+                                    </div>
+                                    <div class="checkboxContainer">
+                                        <label>
+                                            <input type="checkbox" id="chkWebpLossless" name="WebpLossless" is="emby-checkbox" />
+                                            <span>Lossless</span>
+                                        </label>
+                                    </div>
+                                </div>
+                                <div class="fieldDescription">Target quality metric for WebP assets. Lossless keeps pristine source quality but has larger filesizes. (Default: 60)</div>
+                            </div>
+
+                            <!-- PNG & Generic Settings Column -->
+                            <div class="optimizer-column">
+                                <h3>PNG & Generic Bounds</h3>
+                                <div class="inline-setting-row">
+                                    <div class="compact-numeric-wrapper">
+                                        <input is="emby-input" type="number" id="txtPngCompressionLevel" name="PngCompressionLevel" label="ZLib Level" min="0" max="9" value="6" required />
+                                    </div>
+                                    <div class="compact-numeric-wrapper" style="width: 110px;">
+                                        <input is="emby-input" type="number" id="txtMinImprovementPercentage" name="MinImprovementPercentage" label="Min Gain (%)" min="0" max="100" value="5" required />
+                                    </div>
+                                </div>
+                                <div class="fieldDescription">Deflate compression level for PNG fallback saves (0-9). Min improvement parameter prevents saving images that do not compress effectively (Default: 5%).</div>
+                            </div>
+                        </div>
+
+                        <h2>Client Profiling (Mobile Optimization Rules)</h2>
+                        <div class="optimizer-grid">
+                            <div class="optimizer-column">
+                                <h3>Network Profiling Controls</h3>
+                                <div class="checkboxContainer checkboxContainer-withDescription">
+                                    <label>
+                                        <input type="checkbox" id="chkEnableClientProfiling" name="EnableClientProfiling" is="emby-checkbox" checked />
+                                        <span>Enable Mobile Client Profiling</span>
+                                    </label>
+                                    <div class="fieldDescription">Enables mobile device-aware optimization constraints for incoming remote connections.</div>
+                                </div>
+                            </div>
+
+                            <div class="optimizer-column">
+                                <h3>Mobile Targets</h3>
+                                <div class="inline-setting-row">
+                                    <div class="compact-numeric-wrapper">
+                                        <input is="emby-input" type="number" id="txtMobileJpegQuality" name="MobileJpegQuality" label="JPEG Q" min="1" max="100" value="50" required />
+                                    </div>
+                                    <div class="compact-numeric-wrapper">
+                                        <input is="emby-input" type="number" id="txtMobileWebpQuality" name="MobileWebpQuality" label="WebP Q" min="1" max="100" value="45" required />
+                                    </div>
+                                    <div class="compact-numeric-wrapper" style="width: 100px;">
+                                        <input is="emby-input" type="number" id="txtMobileMaxDimension" name="MobileMaxDimension" label="Max Dim (px)" min="120" value="720" required />
+                                    </div>
+                                </div>
+                                <div class="fieldDescription">Aggressive quality and resolution caps served to mobile users to save cell data. (Defaults: 50 JPEG / 45 WebP / 720px cap). Android TV, Fire TV, Apple TV and smart-TV clients are never treated as mobile.</div>
+                            </div>
+                        </div>
+
+                        <h2>Desktop &amp; Trickplay Delivery</h2>
+                        <div class="optimizer-grid">
+                            <div class="optimizer-column">
+                                <h3>Desktop Size Cap</h3>
+                                <div class="inline-setting-row">
+                                    <div class="compact-numeric-wrapper" style="width: 120px;">
+                                        <input is="emby-input" type="number" id="txtMaxClientDimension" name="MaxClientDimension" label="Max Dim (px)" min="0" value="1920" required />
+                                    </div>
+                                </div>
+                                <div class="fieldDescription">Longest side served to non-mobile clients. Requests asking for more are scaled down proportionally; 0 disables the cap. (Default: 1920)</div>
+                            </div>
+                            <div class="optimizer-column">
+                                <h3>Trickplay Tiles</h3>
+                                <div class="checkboxContainer checkboxContainer-withDescription">
+                                    <label>
+                                        <input type="checkbox" id="chkEnableTrickplayRecompression" name="EnableTrickplayRecompression" is="emby-checkbox" />
+                                        <span>Recompress trickplay tiles on the fly</span>
+                                    </label>
+                                    <div class="fieldDescription">Re-encodes scrubbing-preview tile sheets at the JPEG quality above (same pixel size). Costs CPU on first view of each tile, then served from a memory cache. (Default: off)</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- TAB-SPECIFIC INTEGRATED SAVE ROW -->
+                        <div class="form-actions-row">
+                            <button is="emby-button" type="submit" class="raised button-submit">Save Settings</button>
+                            <span class="dirty-notice lblDirtyNotice">⚠️ Unsaved configuration edits detected</span>
+                        </div>
+                    </div>
+
+                    <!-- TAB 3: LIBRARY SWEEPER -->
+                    <div id="tab-sweeper" class="optimizer-tab-content" style="display: none;">
+                        <h2>Backups & Custom Directory Rules</h2>
+                        <div class="inputContainer">
+                            <input is="emby-input" type="text" id="txtBackupFolderPath" name="BackupFolderPath" label="Backup Folder Path" />
+                            <div id="lblCurrentBackupPath" style="font-weight: bold; margin: 0.5em 0; color: #00cc66; font-size: 0.95em;">Active Path: [Resolving...]</div>
+                            <div class="fieldDescription">Specify an absolute directory path on your server where original images will be securely backed up before optimization. Leave empty to use the default configuration directory.</div>
+                            
+                            <div style="display: flex; gap: 1em; margin-top: 1em; flex-wrap: wrap;">
+                                <button is="emby-button" id="btnOpenExplorer" type="button" class="raised">Open Folder Browser</button>
+                                <button is="emby-button" id="btnTestPath" type="button" class="raised">Test Path Access</button>
+                                <span id="lblPathTestStatus" style="font-weight: bold; align-self: center;"></span>
+                            </div>
+
+                            <!-- Server Folder Browser Panel -->
+                            <div id="folderExplorerContainer" style="display: none; padding: 1.2em; margin-top: 1em; background-color: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.08); border-radius: 4px;">
+                                <h3><strong>Server Folder Browser</strong></h3>
+                                <p id="lblExplorerPath" style="font-weight: bold; color: #ffaa00; margin-bottom: 1em; word-break: break-all;"></p>
+                                
+                                <div id="divExplorerList" style="max-height: 250px; overflow-y: auto; border: 1px solid rgba(255,255,255,0.1); border-radius: 4px; padding: 0.5em; margin-bottom: 1em; display: flex; flex-direction: column; gap: 0.5em;">
+                                </div>
+                                
+                                <div style="display: flex; gap: 1em;">
+                                    <button is="emby-button" id="btnSelectFolder" type="button" class="raised button-accent">Select This Folder</button>
+                                    <button is="emby-button" id="btnCancelExplorer" type="button" class="raised">Cancel</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="optimizer-grid" style="margin-top: 1.5em;">
+                            <div class="optimizer-column">
+                                <h3>Exclusion Settings</h3>
+                                <div class="inputContainer">
+                                    <input is="emby-input" type="text" id="txtBlacklistWords" name="BlacklistWords" label="Exclusion Filters (Comma-separated)" />
+                                    <div class="fieldDescription">If any folder path or filename contains one of these words, the image is skipped (e.g. "backdrop, banner").</div>
+                                </div>
+                                <div class="selectContainer" style="margin-top: 0.8em;">
+                                    <select is="emby-select" id="selectBlacklistMatchLocation" name="BlacklistMatchLocation" label="Exclusion Match Location">
+                                        <option value="anywhere">Anywhere in File Path or Name</option>
+                                        <option value="start">At the Start of File Path or Name</option>
+                                        <option value="end">At the End of File Path or Name</option>
+                                    </select>
+                                </div>
+                                <div class="checkboxContainer" style="margin-top: 0.8em;">
+                                    <label>
+                                        <input type="checkbox" id="chkBlacklistCaseSensitive" name="BlacklistCaseSensitive" is="emby-checkbox" />
+                                        <span>Force Case Sensitivity</span>
+                                    </label>
+                                </div>
+                                <div class="checkboxContainer">
+                                    <label>
+                                        <input type="checkbox" id="chkBlacklistUseAndOperator" name="BlacklistUseAndOperator" is="emby-checkbox" />
+                                        <span>Use AND Logic (All Words Must Match)</span>
+                                    </label>
+                                </div>
+                            </div>
+
+                            <div class="optimizer-column">
+                                <h3>Sweeper Resolution Bounds</h3>
+                                <div class="inline-setting-row">
+                                    <div class="compact-numeric-wrapper" style="width: 130px;">
+                                        <input is="emby-input" type="number" id="txtMaxMetadataDimension" name="MaxMetadataDimension" label="Max Metadata (px)" min="120" value="1920" required />
+                                    </div>
+                                    <div class="compact-numeric-wrapper" style="width: 120px;">
+                                        <input is="emby-input" type="number" id="txtMaxAvatarDimension" name="MaxAvatarDimension" label="Max Avatar (px)" min="64" value="512" required />
+                                    </div>
+                                </div>
+                                <div class="fieldDescription">Resolution bounds enforced when the sweeper iterates original files on disk. (Default: 1920px for metadata / 512px for user profile avatars)</div>
+                            </div>
+                        </div>
+
+                        <h2>Select Areas to Process</h2>
+                        <div class="optimizer-column compact-block">
+                            <div class="checkboxContainer">
+                                <label>
+                                    <input type="checkbox" id="chkProcessMetadata" name="ProcessMetadata" is="emby-checkbox" checked />
+                                    <span>#1: Metadata Folder (Typically inside /config/metadata)</span>
+                                </label>
+                            </div>
+                            <div class="checkboxContainer">
+                                <label>
+                                    <input type="checkbox" id="chkProcessCollections" name="ProcessCollections" is="emby-checkbox" checked />
+                                    <span>#2: Custom Collections Art (Typically inside /config/data/collections)</span>
+                                </label>
+                            </div>
+                            <div class="checkboxContainer">
+                                <label>
+                                    <input type="checkbox" id="chkProcessPlaylists" name="ProcessPlaylists" is="emby-checkbox" checked />
+                                    <span>#3: Playlists Poster Elements (Typically inside /config/data/playlists)</span>
+                                </label>
+                            </div>
+                            <div class="checkboxContainer">
+                                <label>
+                                    <input type="checkbox" id="chkProcessSmartlists" name="ProcessSmartlists" is="emby-checkbox" />
+                                    <span>#4: Smartlists Folder</span>
+                                </label>
+                                <div id="lblSmartlistsStatus" style="font-weight: bold; margin-left: 1.8em; font-size: 0.9em;"></div>
+                            </div>
+                            <div class="checkboxContainer">
+                                <label>
+                                    <input type="checkbox" id="chkProcessLibraryCovers" name="ProcessLibraryCovers" is="emby-checkbox" />
+                                    <span>#5: Default Library Cover Panels (Typically inside /config/root/default)</span>
+                                </label>
+                            </div>
+
+                            <!-- Nested configuration for library covers resize -->
+                            <div id="divResizeLibraryCoversContainer" style="margin-left: 2em; margin-top: 0.5em; display: none;">
+                                <div class="inline-setting-row">
+                                    <div class="checkboxContainer">
+                                        <label>
+                                            <input type="checkbox" id="chkResizeLibraryCovers" name="ResizeLibraryCovers" is="emby-checkbox" />
+                                            <span>Downscale library covers to custom width:</span>
+                                        </label>
+                                    </div>
+                                    <div class="compact-numeric-wrapper" style="width: 80px;">
+                                        <input is="emby-input" type="number" id="txtLibraryCoversWidth" name="LibraryCoversWidth" label="Width (px)" min="50" value="500" />
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="checkboxContainer">
+                                <label>
+                                    <input type="checkbox" id="chkProcessUserProfiles" name="ProcessUserProfiles" is="emby-checkbox" />
+                                    <span>#6: User Profile Avatars (Typically inside /config/users)</span>
+                                </label>
+                            </div>
+                            <div class="checkboxContainer">
+                                <label>
+                                    <input type="checkbox" id="chkProcessTrickplay" name="ProcessTrickplay" is="emby-checkbox" />
+                                    <span>#7: Trickplay Thumbnails (Slices inside media folder directory targets)</span>
+                                </label>
+                            </div>
+                            <div id="divPurgeTrickplayContainer" style="margin-left: 2em;">
+                                <div class="checkboxContainer">
+                                    <label>
+                                        <input type="checkbox" id="chkPurgeTrickplay" name="PurgeTrickplay" is="emby-checkbox" />
+                                        <span style="color: #ff3333; font-weight: bold;">Purge unnecessary trickplay folders (trailers / extras)</span>
+                                    </label>
+                                </div>
+                            </div>
+
+                            <div style="margin-top: 1.5em; border-top: 1px solid rgba(255,255,255,0.08); padding-top: 1em;">
+                                <span style="font-weight: bold; color: #ffcc00; display: block; margin-bottom: 0.3em;">#8: Media Libraries Scope Warning!</span>
+                                <span style="font-size: 0.9em; display: block; margin-bottom: 0.8em; color: #ffaa00;">This optimizes all physical image files inside your active media folders (e.g. DVD covers, extra arts).</span>
+                                <button is="emby-button" id="btnOpenMediaLibrariesMenu" type="button" class="raised">Configure Media Libraries</button>
+                            </div>
+                        </div>
+
+                        <!-- Media Libraries Selection Modal -->
+                        <div id="mediaLibrariesMenuModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 1000; justify-content: center; align-items: center;">
+                            <div class="optimizer-column" style="background: #1c1c1c; width: 90%; max-width: 500px; padding: 2em; border-radius: 6px; border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 4px 15px rgba(0,0,0,0.5);">
+                                <h3 style="color: #ffcc00;">Configure Media Libraries</h3>
+                                <p style="font-size: 0.9em; color: #bbb; margin-bottom: 1.5em;">Select the individual library paths you want optimized during the sweeper run:</p>
+                                <div id="divMediaLibrariesCheckboxes" style="display: flex; flex-direction: column; gap: 0.75em; max-height: 250px; overflow-y: auto; margin-bottom: 2em; padding-right: 0.5em;"></div>
+                                <div style="display: flex; gap: 1em; justify-content: flex-end;">
+                                    <button is="emby-button" id="btnSaveMediaLibrariesSelection" type="button" class="raised button-accent">Apply Selection</button>
+                                    <button is="emby-button" id="btnCancelMediaLibrariesSelection" type="button" class="raised">Cancel</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="checkboxContainer compact-block">
+                            <label>
+                                <input type="checkbox" id="chkBackupBeforeSweep" name="BackupBeforeSweep" is="emby-checkbox" checked />
+                                <span id="lblBackupBeforeSweepText" style="font-weight: bold;">Backup uncompressed original files before optimizing</span>
+                            </label>
+                            <div class="fieldDescription" style="margin-left: 2em;">Recommended. Safe copies will be placed inside "sweep_date" subfolders.</div>
+                        </div>
+
+                        <!-- TAB-SPECIFIC INTEGRATED SAVE ROW -->
+                        <div class="form-actions-row">
+                            <button is="emby-button" type="submit" class="raised button-submit">Save Settings</button>
+                            <span class="dirty-notice lblDirtyNotice">⚠️ Unsaved configuration edits detected</span>
+                        </div>
+
+                        <hr style="margin: 2.5em 0;" />
+
+                        <div style="display: flex; gap: 1em; flex-wrap: wrap;">
+                            <button is="emby-button" id="btnSweeperDryRun" type="button" class="raised button-accent">Run Dry Run Sweep</button>
+                            <button is="emby-button" id="btnSweeperLiveRun" type="button" class="raised">Run Actual Write Sweep</button>
+                            <button is="emby-button" id="btnSweeperPause" type="button" class="raised" style="display: none;">Pause Sweep</button>
+                            <button is="emby-button" id="btnSweeperUndo" type="button" class="raised">Undo Last Sweep</button>
+                            <button is="emby-button" id="btnSweeperPurge" type="button" class="raised" style="background-color: #cc0000; color: #fff;">Purge Backups</button>
+                            <button is="emby-button" id="btnSweeperResetReg" type="button" class="raised">Reset Sweep History</button>
+                            <button is="emby-button" id="btnSaveSweeperReport" type="button" class="raised" style="display: none;">Save Report as Text File</button>
+                        </div>
+
+                        <div id="sweeperStatusBlock" style="margin-top: 1.2em; font-size: 1.1em; font-weight: bold; display: none;"></div>
+
+                        <div id="sweeperResultsContainer" style="display: none;">
+                            <div class="scrollable-results-box" style="margin-top: 1.2em;">
+                                <table id="tblSweeperResults" style="width: 100%; border-collapse: collapse; text-align: left; font-size: 0.9em;">
+                                    <thead>
+                                        <tr style="border-bottom: 2px solid #555; background-color: #202020; opacity: 1; position: sticky; top: 0; z-index: 10;">
+                                            <th style="padding: 0.6em;">File Path</th>
+                                            <th style="padding: 0.6em;">Original format / size</th>
+                                            <th style="padding: 0.6em;">Original Dimensions</th>
+                                            <th style="padding: 0.6em;">Optimized format / size</th>
+                                            <th style="padding: 0.6em;">Optimized Dimensions</th>
+                                            <th style="padding: 0.6em;">Saved / Fidelity</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="tbodySweeperResults"></tbody>
+                                </table>
+                            </div>
+                            <div id="sweeperSummaryFooter" class="summary-totals-box"></div>
+                        </div>
+                    </div>
+
+                    <!-- TAB 4: TEST LABS -->
+                    <div id="tab-labs" class="optimizer-tab-content" style="display: none;">
+                        <h2>Image Optimization Test Lab</h2>
+                        <p>Simulate local or metadata optimization metrics live without modifying files saved inside your libraries.</p>
+                        
+                        <div class="optimizer-grid">
+                            <div class="optimizer-column">
+                                <h3>Method 1: Manual Image Upload</h3>
+                                <div style="margin-bottom: 1.2em;">
+                                    <input type="file" id="testImageFile" accept="image/*" style="display:none;" />
+                                    <button is="emby-button" id="btnSelectTestImage" type="button" class="raised block" style="margin-bottom: 0.8em;">Choose Image</button>
+                                    <span id="selectedFileName" style="font-style: italic;">No file selected</span>
+                                </div>
+                                <button is="emby-button" id="btnRunTest" type="button" class="raised button-accent block" disabled>Run Manual Test</button>
+                            </div>
+
+                            <div class="optimizer-column">
+                                <h3>Method 2: Remote Metadata Search</h3>
+                                <div style="margin-bottom: 1.2em;">
+                                    <div class="inputContainer">
+                                        <input is="emby-input" type="text" id="txtSearchMovieName" label="Movie Name / Title" />
+                                    </div>
+                                    <div class="inputContainer">
+                                        <input is="emby-input" type="text" id="txtSearchImdbId" label="IMDb ID (e.g. tt12801262)" />
+                                    </div>
+                                    <button is="emby-button" id="btnSearchMetadata" type="button" class="raised block">Search Providers</button>
+                                </div>
+
+                                <div id="divSearchMetadataResults" style="display: none; margin-top: 1em;">
+                                    <div class="selectContainer">
+                                        <select is="emby-select" id="selectMetadataResult" label="Select Movie Match">
+                                            <!-- Populated via search -->
+                                        </select>
+                                    </div>
+                                    <button is="emby-button" id="btnRunMetadataTest" type="button" class="raised button-accent block">Download & Test Optimization</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="testResultContainer" style="display:none; margin-top: 1.5em;">
+                            <h3>Results Summary</h3>
+                            <p id="sizeComparisonText" style="font-size: 1.15em; font-weight: bold; color: #00cc66;"></p>
+
+                            <div style="display: flex; flex-wrap: wrap; gap: 1.5em; margin-top: 1em;">
+                                <div style="flex: 1; min-width: 280px; border: 1px solid #555; border-radius: 4px; padding: 1em; text-align: center;">
+                                    <h4>Original</h4>
+                                    <p id="lblOriginalMeta" style="color: #bbb; font-size: 0.9em;"></p>
+                                    <img id="imgOriginalPreview" style="max-width: 100%; max-height: 350px; border-radius: 4px;" alt="Original Preview" />
+                                </div>
+                                <div style="flex: 1; min-width: 280px; border: 1px solid #555; border-radius: 4px; padding: 1em; text-align: center;">
+                                    <h4>Optimized</h4>
+                                    <p id="lblOptimizedMeta" style="color: #bbb; font-size: 0.9em;"></p>
+                                    <img id="imgOptimizedPreview" style="max-width: 100%; max-height: 350px; border-radius: 4px;" alt="Optimized Preview" />
+                                </div>
+                            </div>
+                        </div>
+
+                        <hr style="margin: 2.5em 0;" />
+
+                        <!-- Homepage Client Load Performance Benchmarker -->
+                        <h2>Homepage Client Load Benchmarker</h2>
+                        <p>Simulate a standard Jellyfin homepage load representing "My Media", "Continue Watching", "Next Up", and "Recently Added" rows [3]. Sequential, headless parallel requests are routed over original, desktop-optimized, and mobile-optimized channels to show latency and transfer weight improvements.</p>
+                        
+                        <div class="optimizer-column">
+                            <button is="emby-button" id="btnRunBenchmark" type="button" class="raised button-accent block">Run Simulated Home Page Load Benchmark</button>
+                            <div id="benchmarkStatus" style="margin-top: 1em; font-weight: bold; display: none;"></div>
+                            
+                            <div id="benchmarkResultsContainer" style="display: none; margin-top: 1.5em;">
+                                <h3>Simulation Comparative Summary</h3>
+                                <div style="overflow-x: auto;">
+                                    <table class="benchmark-results-table">
+                                        <thead>
+                                            <tr>
+                                                <th>Benchmark Metrics</th>
+                                                <th>Run 1: Bypassed (Original Quality)</th>
+                                                <th>Run 2: Optimized (Desktop Client)</th>
+                                                <th>Run 3: Optimized (Mobile Client Profile)</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr>
+                                                <td><strong>Simulated Files Fetched</strong></td>
+                                                <td id="benchFilesRun1">0</td>
+                                                <td id="benchFilesRun2">0</td>
+                                                <td id="benchFilesRun3">0</td>
+                                            </tr>
+                                            <tr>
+                                                <td><strong>Total Payload Received</strong></td>
+                                                <td id="benchSizeRun1">0 KB</td>
+                                                <td id="benchSizeRun2">0 KB</td>
+                                                <td id="benchSizeRun3">0 KB</td>
+                                            </tr>
+                                            <tr>
+                                                <td><strong>Avg Server Response Delay</strong></td>
+                                                <td id="benchLatencyRun1">0 ms</td>
+                                                <td id="benchLatencyRun2">0 ms</td>
+                                                <td id="benchLatencyRun3">0 ms</td>
+                                            </tr>
+                                            <tr>
+                                                <td><strong>Actual Local Finish Time (Local Wi-Fi)</strong></td>
+                                                <td id="benchTimeRun1" style="color: #ffaa00; font-weight: bold;">0.00s</td>
+                                                <td id="benchTimeRun2" style="color: #00cc66; font-weight: bold;">0.00s</td>
+                                                <td id="benchTimeRun3" style="color: #00cc66; font-weight: bold;">0.00s</td>
+                                            </tr>
+                                            <tr>
+                                                <td><strong>Projected Load Speed (4G - 25 Mbps)</strong></td>
+                                                <td id="proj4GRun1">0.00s</td>
+                                                <td id="proj4GRun2" style="color: #00cc66; font-weight: bold;">0.00s</td>
+                                                <td id="proj4GRun3" style="color: #00cc66; font-weight: bold;">0.00s</td>
+                                            </tr>
+                                            <tr>
+                                                <td><strong>Projected Load Speed (5G/Starlink - 150 Mbps)</strong></td>
+                                                <td id="proj5GRun1">0.00s</td>
+                                                <td id="proj5GRun2" style="color: #00cc66; font-weight: bold;">0.00s</td>
+                                                <td id="proj5GRun3" style="color: #00cc66; font-weight: bold;">0.00s</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                </form>
+            </div>
+        </div>
+
+        <script type="text/javascript">
+            (function () {
+                const pluginId = "A8D36D61-D8B4-4B3F-8C5C-BDC3B98D7122";
+                let lastSweeperData = null; // Stores raw parsed sweeper object sequence for report file exports
+
+                // State bindings
+                let isFormDirty = false;
+                let allowBypass = false;
+                let isSweeperRunning = false;
+                let stopSweeperRequest = false;
+                let isBackupPathVerified = true; 
+                let explorerCurrentPath = ""; 
+                let sweeperStartTime = 0; 
+                let tempIncludedLibraries = ""; 
+
+                function getAuthHeader() {
+                    const token = (typeof ApiClient.accessToken === 'function')
+                        ? ApiClient.accessToken()
+                        : (ApiClient.accessToken || "");
+                    return 'MediaBrowser Client="Jellyfin Web", Device="Web Browser", DeviceId="WebBrowser", Version="1.0.0", Token=' + token;
+                }
+
+                // Stateless, global hoisted helpers (Clean, error-immune outputs)
+                function renderSize(bytes) {
+                    if (bytes === 0) return '0 Bytes';
+                    const k = 1024;
+                    const sizes = ['Bytes', 'KB', 'MB'];
+                    const i = Math.floor(Math.log(bytes) / Math.log(k));
+                    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+                }
+
+                function setChecked(page, selector, val) {
+                    const el = page.querySelector(selector);
+                    if (el) el.checked = val;
+                }
+
+                function setValue(page, selector, val) {
+                    const el = page.querySelector(selector);
+                    if (el) el.value = val;
+                }
+
+                function updateOnTheFlyColor(page) {
+                    const chk = page.querySelector('#chkEnableOnTheFlyTranscoding');
+                    const lbl = page.querySelector('#lblEnableOnTheFlyText');
+                    if (chk && lbl) {
+                        lbl.style.color = chk.checked ? '' : '#ff3333'; // Deep Red warning
+                    }
+                }
+
+                function updateMetadataColor(page) {
+                    const chk = page.querySelector('#chkEnableMetadataAvatarTranscoding');
+                    const lbl = page.querySelector('#lblEnableMetadataText');
+                    if (chk && lbl) {
+                        lbl.style.color = chk.checked ? '' : '#ffaa00'; // Amber/Yellow warning
+                    }
+                }
+
+                function markFormDirty(page) {
+                    isFormDirty = true;
+                    allowBypass = false;
+                    page.querySelectorAll('.lblDirtyNotice').forEach(el => {
+                        el.style.display = 'inline';
+                    });
+                }
+
+                function clearFormDirty(page) {
+                    isFormDirty = false;
+                    allowBypass = false;
+                    page.querySelectorAll('.lblDirtyNotice').forEach(el => {
+                        el.style.display = 'none';
+                    });
+                }
+
+                function loadConfig(page) {
+                    ApiClient.getPluginConfiguration(pluginId).then(function (config) {
+                        // Map checked dynamic parameters defensively
+                        const checkedMap = {
+                            '#chkEnableOnTheFlyTranscoding': config.EnableOnTheFlyTranscoding !== false,
+                            '#chkEnableMetadataAvatarTranscoding': config.EnableMetadataAvatarTranscoding !== false,
+                            '#chkConvertPngToJpg': config.ConvertPngToJpg !== false,
+                            '#chkConvertToWebpForTransparent': config.ConvertToWebpForTransparent !== false,
+                            '#chkEnableInSidebar': config.EnableInSidebar === true,
+                            '#chkJpegProgressive': false,
+                            '#chkWebpLossless': config.WebpLossless === true,
+                            '#chkEnableClientProfiling': config.EnableClientProfiling !== false,
+                            '#chkBlacklistCaseSensitive': config.BlacklistCaseSensitive === true,
+                            '#chkBlacklistUseAndOperator': config.BlacklistUseAndOperator === true,
+                            '#chkBackupBeforeSweep': config.BackupBeforeSweep !== false,
+                            '#chkProcessMetadata': config.ProcessMetadata !== false,
+                            '#chkProcessCollections': config.ProcessCollections !== false,
+                            '#chkProcessPlaylists': config.ProcessPlaylists !== false,
+                            '#chkProcessLibraryCovers': !!config.ProcessLibraryCovers,
+                            '#chkProcessUserProfiles': !!config.ProcessUserProfiles,
+                            '#chkProcessTrickplay': !!config.ProcessTrickplay,
+                            '#chkPurgeTrickplay': !!config.PurgeTrickplay,
+                            '#chkResizeLibraryCovers': config.ResizeLibraryCovers === true,
+                            '#chkEnableTrickplayRecompression': config.EnableTrickplayRecompression === true
+                        };
+
+                        // Map text or numerical properties defensively
+                        const valueMap = {
+                            '#txtJpegQuality': (config.JpegQuality !== undefined && config.JpegQuality !== null) ? config.JpegQuality : 75,
+                            '#txtWebpQuality': (config.WebpQuality !== undefined && config.WebpQuality !== null) ? config.WebpQuality : 60,
+                            '#txtPngCompressionLevel': (config.PngCompressionLevel !== undefined && config.PngCompressionLevel !== null) ? config.PngCompressionLevel : 6,
+                            '#txtMaxMetadataDimension': config.MaxMetadataDimension || 1920,
+                            '#txtMaxAvatarDimension': config.MaxAvatarDimension || 512,
+                            '#txtMobileJpegQuality': (config.MobileJpegQuality !== undefined && config.MobileJpegQuality !== null) ? config.MobileJpegQuality : 50,
+                            '#txtMobileWebpQuality': (config.MobileWebpQuality !== undefined && config.MobileWebpQuality !== null) ? config.MobileWebpQuality : 45,
+                            '#txtMobileMaxDimension': config.MobileMaxDimension || 720,
+                            '#txtMaxClientDimension': (config.MaxClientDimension !== undefined && config.MaxClientDimension !== null) ? config.MaxClientDimension : 1920,
+                            '#txtBlacklistWords': config.BlacklistWords || "",
+                            '#selectBlacklistMatchLocation': config.BlacklistMatchLocation || "anywhere",
+                            '#txtMinImprovementPercentage': (config.MinImprovementPercentage !== undefined && config.MinImprovementPercentage !== null) ? config.MinImprovementPercentage : 5,
+                            '#txtLibraryCoversWidth': config.LibraryCoversWidth || 500,
+                            '#txtBackupFolderPath': config.BackupFolderPath || ""
+                        };
+
+                        Object.keys(checkedMap).forEach(sel => setChecked(page, sel, checkedMap[sel]));
+                        Object.keys(valueMap).forEach(sel => setValue(page, sel, valueMap[sel]));
+                        
+                        const backupPath = config.BackupFolderPath || "";
+                        const lblPath = page.querySelector('#lblCurrentBackupPath');
+                        if (lblPath) {
+                            lblPath.innerText = "Active Path: " + (backupPath || "Default Folder");
+                        }
+
+                        const chkBackupBeforeSweep = page.querySelector('#chkBackupBeforeSweep');
+                        const lblBackupBeforeSweepText = page.querySelector('#lblBackupBeforeSweepText');
+                        if (chkBackupBeforeSweep && lblBackupBeforeSweepText) {
+                            if (!backupPath) {
+                                chkBackupBeforeSweep.setAttribute('disabled', 'disabled');
+                                lblBackupBeforeSweepText.style.color = '#ff3333';
+                                chkBackupBeforeSweep.checked = false;
+                            } else {
+                                chkBackupBeforeSweep.removeAttribute('disabled');
+                                lblBackupBeforeSweepText.style.color = '';
+                            }
+                        }
+
+                        // Retrieve active media library paths configuration locally
+                        tempIncludedLibraries = config.IncludedLibraries || "";
+
+                        const divResizeContainer = page.querySelector('#divResizeLibraryCoversContainer');
+                        if (divResizeContainer) {
+                            divResizeContainer.style.display = config.ProcessLibraryCovers ? 'block' : 'none';
+                        }
+
+                        // Smartlists folder verification
+                        const lblSmartlistsStatus = page.querySelector('#lblSmartlistsStatus');
+                        const chkProcessSmartlists = page.querySelector('#chkProcessSmartlists');
+
+                        ApiClient.getJSON(ApiClient.getUrl('ImageOptimizer/SmartlistsExists'))
+                        .then(data => {
+                            if (data.Exists) {
+                                if (lblSmartlistsStatus) {
+                                    lblSmartlistsStatus.style.color = '#00cc66';
+                                    lblSmartlistsStatus.innerText = "Smartlists folder detected.";
+                                }
+                                if (chkProcessSmartlists) {
+                                    chkProcessSmartlists.removeAttribute('disabled');
+                                    chkProcessSmartlists.checked = config.ProcessSmartlists !== false;
+                                }
+                            } else {
+                                if (lblSmartlistsStatus) {
+                                    lblSmartlistsStatus.style.color = '#cc0000';
+                                    lblSmartlistsStatus.innerText = "Smartlists folder not found.";
+                                }
+                                if (chkProcessSmartlists) {
+                                    chkProcessSmartlists.setAttribute('disabled', 'disabled');
+                                    chkProcessSmartlists.checked = false;
+                                }
+                            }
+                        })
+                        .catch(err => {
+                            if (lblSmartlistsStatus) {
+                                lblSmartlistsStatus.style.color = '#ffaa00';
+                                lblSmartlistsStatus.innerText = "Failed to verify Smartlists folder: " + err;
+                            }
+                        });
+
+                        // Update warning labels colors
+                        updateOnTheFlyColor(page);
+                        updateMetadataColor(page);
+
+                        isBackupPathVerified = true;
+                        clearFormDirty(page);
+                    });
+
+                    // Warn/Initialize status
+                    ApiClient.getJSON(ApiClient.getUrl('ImageOptimizer/Status'))
+                    .then(status => {
+                        if (!status.Success) {
+                            page.querySelector('#initWarningBanner').style.display = 'block';
+                            page.querySelector('#initWarningText').innerText = status.ErrorMessage || "An unhandled initialization error occurred.";
+                        }
+                    }).catch(err => {
+                        page.querySelector('#initWarningBanner').style.display = 'block';
+                        page.querySelector('#initWarningText').innerText = "Status validation unreachable: " + err;
+                    });
+                }
+
+                // Explicit View-specific pageshow attachment (Correction: Eliminates global router leakage)
+                document.querySelector('#imageOptimizerConfigPage').addEventListener('pageshow', function () {
+                    const page = this;
+                    
+                    // 1. Initialise Settings Bindings
+                    loadConfig(page);
+
+                    // 2. Fetch DOM nodes relative to view wrapper target instance
+                    const fileInput = page.querySelector('#testImageFile');
+                    const selectBtn = page.querySelector('#btnSelectTestImage');
+                    const runBtn = page.querySelector('#btnRunTest');
+                    const fileLabel = page.querySelector('#selectedFileName');
+
+                    const txtSearchMovieName = page.querySelector('#txtSearchMovieName');
+                    const txtSearchImdbId = page.querySelector('#txtSearchImdbId');
+                    const btnSearchMetadata = page.querySelector('#btnSearchMetadata');
+                    const divSearchMetadataResults = page.querySelector('#divSearchMetadataResults');
+                    const selectMetadataResult = page.querySelector('#selectMetadataResult');
+                    const btnRunMetadataTest = page.querySelector('#btnRunMetadataTest');
+
+                    const btnOpenMediaLibrariesMenu = page.querySelector('#btnOpenMediaLibrariesMenu');
+                    const mediaLibrariesMenuModal = page.querySelector('#mediaLibrariesMenuModal');
+                    const divMediaLibrariesCheckboxes = page.querySelector('#divMediaLibrariesCheckboxes');
+                    const btnSaveMediaLibrariesSelection = page.querySelector('#btnSaveMediaLibrariesSelection');
+                    const btnCancelMediaLibrariesSelection = page.querySelector('#btnCancelMediaLibrariesSelection');
+
+                    const btnSweeperDryRun = page.querySelector('#btnSweeperDryRun');
+                    const btnSweeperLiveRun = page.querySelector('#btnSweeperLiveRun');
+                    const btnSweeperPause = page.querySelector('#btnSweeperPause');
+                    const btnSweeperUndo = page.querySelector('#btnSweeperUndo');
+                    const btnSweeperPurge = page.querySelector('#btnSweeperPurge');
+                    const btnSweeperResetReg = page.querySelector('#btnSweeperResetReg');
+                    const btnSaveSweeperReport = page.querySelector('#btnSaveSweeperReport');
+                    const sweeperStatusBlock = page.querySelector('#sweeperStatusBlock');
+                    const sweeperResultsContainer = page.querySelector('#sweeperResultsContainer');
+                    const tbodySweeperResults = page.querySelector('#tbodySweeperResults');
+                    const sweeperSummaryFooter = page.querySelector('#sweeperSummaryFooter');
+
+                    const btnTestPath = page.querySelector('#btnTestPath');
+                    const lblPathTestStatus = page.querySelector('#lblPathTestStatus');
+                    const txtBackupFolderPath = page.querySelector('#txtBackupFolderPath');
+
+                    const btnOpenExplorer = page.querySelector('#btnOpenExplorer');
+                    const folderExplorerContainer = page.querySelector('#folderExplorerContainer');
+                    const lblExplorerPath = page.querySelector('#lblExplorerPath');
+                    const divExplorerList = page.querySelector('#divExplorerList');
+                    const btnSelectFolder = page.querySelector('#btnSelectFolder');
+                    const btnCancelExplorer = page.querySelector('#btnCancelExplorer');
+
+                    const chkBackupBeforeSweep = page.querySelector('#chkBackupBeforeSweep');
+                    const lblBackupBeforeSweepText = page.querySelector('#lblBackupBeforeSweepText');
+
+                    const chkProcessLibraryCovers = page.querySelector('#chkProcessLibraryCovers');
+                    const divResizeLibraryCoversContainer = page.querySelector('#divResizeLibraryCoversContainer');
+                    const chkEnableOnTheFly = page.querySelector('#chkEnableOnTheFlyTranscoding');
+                    const chkEnableMetadata = page.querySelector('#chkEnableMetadataAvatarTranscoding');
+                    
+                    const btnRunBenchmark = page.querySelector('#btnRunBenchmark');
+                    const benchmarkStatus = page.querySelector('#benchmarkStatus');
+                    const benchmarkResultsContainer = page.querySelector('#benchmarkResultsContainer');
+
+                    // Setup Folder Explorer Renderer (Safe local page selectors)
+                    function renderFolderExplorer(targetPath) {
+                        const divList = page.querySelector('#divExplorerList');
+                        const lblPath = page.querySelector('#lblExplorerPath');
+                        if (!divList || !lblPath) return;
+
+                        divList.innerHTML = "Loading folders...";
+                        lblPath.innerText = targetPath || "Server Drive Roots";
+                        explorerCurrentPath = targetPath;
+
+                        const url = targetPath 
+                            ? ApiClient.getUrl('Environment/DirectoryContents?includeDirectories=true&includeFiles=false&path=' + encodeURIComponent(targetPath))
+                            : ApiClient.getUrl('Environment/Drives');
+
+                        ApiClient.getJSON(url)
+                        .then(dirs => {
+                            divList.innerHTML = "";
+                            
+                            if (targetPath) {
+                                const upLink = document.createElement('a');
+                                upLink.href = "#";
+                                upLink.className = "explorer-link";
+                                upLink.innerText = ".. (Go Up)";
+                                upLink.addEventListener('click', (e) => {
+                                    e.preventDefault();
+                                    let path = targetPath;
+                                    if (path.endsWith('/') || path.endsWith('\\')) path = path.slice(0, -1);
+                                    const lastSlash = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'));
+                                    const parentPath = lastSlash <= 0 ? "" : path.slice(0, lastSlash);
+                                    renderFolderExplorer(parentPath);
+                                });
+                                divList.appendChild(upLink);
+                            }
+
+                            if (dirs.length === 0) {
+                                const divEmpty = document.createElement('div');
+                                divEmpty.innerText = "No accessible subdirectories in this path.";
+                                divList.appendChild(divEmpty);
+                                return;
+                            }
+
+                            dirs.forEach(d => {
+                                const a = document.createElement('a');
+                                a.href = "#";
+                                a.className = "explorer-link";
+                                a.innerText = d.Name || d.Path;
+                                a.addEventListener('click', (e) => {
+                                    e.preventDefault();
+                                    renderFolderExplorer(d.Path);
+                                });
+                                divList.appendChild(a);
+                            });
+                        })
+                        .catch(err => {
+                            divList.innerHTML = "Failed to list directories: " + err.message;
+                        });
+                    }
+
+                    // Scoped validation warner helper
+                    function checkUnsavedChanges(actionName) {
+                        if (isFormDirty && !allowBypass) {
+                            alert("You have unsaved changes. Running a " + actionName + " now will use your currently saved server parameters (excluding unsaved GUI inputs). Click again to proceed anyway.");
+                            allowBypass = true;
+                            return false;
+                        }
+                        return true;
+                    }
+
+                    // Scoped directory read/write access permissions validator
+                    function triggerPathAccessTest(testPath) {
+                        const lblPathTestStatus = page.querySelector('#lblPathTestStatus');
+                        if (!lblPathTestStatus) return;
+
+                        lblPathTestStatus.style.color = '#ffcc00';
+                        lblPathTestStatus.innerText = "Testing directory access permissions...";
+
+                        ApiClient.ajax({
+                            type: 'POST',
+                            url: ApiClient.getUrl('ImageOptimizer/Path/Test?path=' + encodeURIComponent(testPath))
+                        })
+                        .then(response => response.json())
+                        .then(data => {
+                            if (data.Success) {
+                                lblPathTestStatus.style.color = '#00cc66';
+                                lblPathTestStatus.innerText = "Directory Verified! Read/Write permissions granted.";
+                                isBackupPathVerified = true;
+                                if (chkBackupBeforeSweep) chkBackupBeforeSweep.removeAttribute('disabled');
+                                if (lblBackupBeforeSweepText) lblBackupBeforeSweepText.style.color = '';
+                            } else {
+                                lblPathTestStatus.style.color = '#cc0000';
+                                lblPathTestStatus.innerText = "Access Denied: " + data.ErrorMessage;
+                                isBackupPathVerified = false;
+                                if (chkBackupBeforeSweep) {
+                                    chkBackupBeforeSweep.setAttribute('disabled', 'disabled');
+                                    chkBackupBeforeSweep.checked = false;
+                                }
+                                if (lblBackupBeforeSweepText) lblBackupBeforeSweepText.style.color = '#ff3333';
+                            }
+                        })
+                        .catch(err => {
+                            lblPathTestStatus.style.color = '#cc0000';
+                            lblPathTestStatus.innerText = "Access Test Failed: " + (err.message || err);
+                            isBackupPathVerified = false;
+                            if (chkBackupBeforeSweep) {
+                                chkBackupBeforeSweep.setAttribute('disabled', 'disabled');
+                                chkBackupBeforeSweep.checked = false;
+                            }
+                            if (lblBackupBeforeSweepText) lblBackupBeforeSweepText.style.color = '#ff3333';
+                        });
+                    }
+
+                    // Scoped concurrent connection batch loaders (HTTP/1.1 concurrency throttling emulator)
+                    const fetchBatchInParallel = async (urls) => {
+                        const results = [];
+                        const queue = [...urls];
+                        const maxConcurrency = 6;
+                        
+                        const processUrl = async (url) => {
+                            const reqStart = performance.now();
+                            try {
+                                const response = await fetch(url, { headers: { 'Authorization': getAuthHeader() } });
+                                const sizeHeader = response.headers.get('Content-Length');
+                                const blob = await response.blob();
+                                const duration = performance.now() - reqStart;
+                                const size = sizeHeader ? parseInt(sizeHeader, 10) : blob.size;
+                                results.push({ duration, size, success: true });
+                            } catch (e) {
+                                results.push({ duration: performance.now() - reqStart, size: 0, success: false });
+                            }
+                        };
+
+                        const workers = Array(Math.min(queue.length, maxConcurrency)).fill(null).map(async () => {
+                            while (queue.length > 0) {
+                                const url = queue.shift();
+                                await processUrl(url);
+                            }
+                        });
+                        await Promise.all(workers);
+                        return results;
+                    };
+
+                    // 5. Attach Scoped Listeners
+                    if (chkEnableOnTheFly) {
+                        chkEnableOnTheFly.addEventListener('change', () => {
+                            updateOnTheFlyColor(page);
+                            markFormDirty(page);
+                        });
+                    }
+
+                    if (chkEnableMetadata) {
+                        chkEnableMetadata.addEventListener('change', () => {
+                            updateMetadataColor(page);
+                            markFormDirty(page);
+                        });
+                    }
+
+                    const imageOptimizerForm = page.querySelector('#imageOptimizerForm');
+                    if (imageOptimizerForm) {
+                        imageOptimizerForm.addEventListener('input', function (e) {
+                            markFormDirty(page);
+                            if (e.target.id === 'txtBackupFolderPath') {
+                                isBackupPathVerified = false;
+                                if (lblPathTestStatus) lblPathTestStatus.innerText = "";
+                            }
+                        });
+                        imageOptimizerForm.addEventListener('change', function (e) {
+                            markFormDirty(page);
+                        });
+                    }
+
+                    page.addEventListener('pagebeforehide', function (e) {
+                        if (isFormDirty && !allowBypass) {
+                            alert("You have unsaved configuration changes. Click away once more to leave without saving.");
+                            allowBypass = true;
+                            e.preventDefault();
+                        }
+                    });
+
+                    window.addEventListener('beforeunload', function (e) {
+                        if (isFormDirty) {
+                            e.preventDefault();
+                            e.returnValue = '';
+                        }
+                    });
+
+                    if (chkProcessLibraryCovers) {
+                        chkProcessLibraryCovers.addEventListener('change', (e) => {
+                            markFormDirty(page);
+                            if (e.target.checked) {
+                                if (divResizeLibraryCoversContainer) divResizeLibraryCoversContainer.style.display = 'block';
+                            } else {
+                                if (divResizeLibraryCoversContainer) divResizeLibraryCoversContainer.style.display = 'none';
+                            }
+                        });
+                    }
+
+                    // Tab Button Controls
+                    const tabButtons = page.querySelectorAll('.optimizer-tab-button');
+                    const tabContents = page.querySelectorAll('.optimizer-tab-content');
+                    tabButtons.forEach(btn => {
+                        btn.addEventListener('click', () => {
+                            tabButtons.forEach(b => b.classList.remove('active'));
+                            tabContents.forEach(c => c.style.display = 'none');
+                            
+                            btn.classList.add('active');
+                            const targetId = btn.getAttribute('data-tab');
+                            const targetContent = page.querySelector('#' + targetId);
+                            if (targetContent) targetContent.style.display = 'block';
+                        });
+                    });
+
+                    // Open Media Libraries selection dialog
+                    if (btnOpenMediaLibrariesMenu && mediaLibrariesMenuModal && divMediaLibrariesCheckboxes) {
+                        btnOpenMediaLibrariesMenu.addEventListener('click', () => {
+                            divMediaLibrariesCheckboxes.innerHTML = "Loading libraries...";
+                            mediaLibrariesMenuModal.style.display = 'flex';
+
+                            const selectedSet = new Set(tempIncludedLibraries.split(',').map(s => s.trim()));
+
+                            ApiClient.getJSON(ApiClient.getUrl('ImageOptimizer/Libraries'))
+                            .then(libraries => {
+                                divMediaLibrariesCheckboxes.innerHTML = "";
+                                if (libraries.length === 0) {
+                                    divMediaLibrariesCheckboxes.innerHTML = "No media libraries detected.";
+                                    return;
+                                }
+
+                                libraries.forEach(lib => {
+                                    const label = document.createElement('label');
+                                    label.style.display = 'flex';
+                                    label.style.alignItems = 'center';
+                                    label.style.gap = '0.5em';
+                                    label.style.margin = '0.25em 0';
+
+                                    const input = document.createElement('input');
+                                    input.type = 'checkbox';
+                                    input.className = 'media-library-select-chk';
+                                    input.value = lib.Name;
+                                    input.checked = selectedSet.has(lib.Name);
+
+                                    const span = document.createElement('span');
+                                    span.innerText = lib.Name;
+
+                                    label.appendChild(input);
+                                    label.appendChild(span);
+                                    divMediaLibrariesCheckboxes.appendChild(label);
+                                });
+                            })
+                            .catch(err => {
+                                divMediaLibrariesCheckboxes.innerHTML = "Failed to load media libraries: " + err.message;
+                            });
+                        });
+                    }
+
+                    if (btnCancelMediaLibrariesSelection) {
+                        btnCancelMediaLibrariesSelection.addEventListener('click', () => {
+                            mediaLibrariesMenuModal.style.display = 'none';
+                        });
+                    }
+
+                    if (btnSaveMediaLibrariesSelection) {
+                        btnSaveMediaLibrariesSelection.addEventListener('click', () => {
+                            const checked = [];
+                            divMediaLibrariesCheckboxes.querySelectorAll('.media-library-select-chk:checked').forEach(input => {
+                                checked.push(input.value);
+                            });
+
+                            tempIncludedLibraries = checked.join(',');
+                            markFormDirty(page);
+                            mediaLibrariesMenuModal.style.display = 'none';
+                        });
+                    }
+
+                    if (btnTestPath) {
+                        btnTestPath.addEventListener('click', () => {
+                            triggerPathAccessTest(txtBackupFolderPath.value.trim());
+                        });
+                    }
+
+                    if (btnOpenExplorer) {
+                        btnOpenExplorer.addEventListener('click', () => {
+                            folderExplorerContainer.style.display = 'block';
+                            renderFolderExplorer(txtBackupFolderPath.value.trim());
+                        });
+                    }
+
+                    if (btnCancelExplorer) {
+                        btnCancelExplorer.addEventListener('click', () => {
+                            folderExplorerContainer.style.display = 'none';
+                        });
+                    }
+
+                    if (btnSelectFolder) {
+                        btnSelectFolder.addEventListener('click', () => {
+                            txtBackupFolderPath.value = explorerCurrentPath;
+                            folderExplorerContainer.style.display = 'none';
+                            const lblPath = page.querySelector('#lblCurrentBackupPath');
+                            if (lblPath) lblPath.innerText = "Active Path: " + (explorerCurrentPath || "Default Folder");
+                            markFormDirty(page);
+
+                            triggerPathAccessTest(explorerCurrentPath);
+                        });
+                    }
+
+                    if (selectBtn) {
+                        selectBtn.addEventListener('click', () => fileInput.click());
+                    }
+
+                    if (fileInput) {
+                        fileInput.addEventListener('change', (e) => {
+                            if (e.target.files.length > 0) {
+                                fileLabel.innerText = e.target.files[0].name;
+                                runBtn.removeAttribute('disabled');
+                            } else {
+                                fileLabel.innerText = "No file selected";
+                                runBtn.setAttribute('disabled', 'disabled');
+                            }
+                        });
+                    }
+
+                    if (runBtn) {
+                        runBtn.addEventListener('click', () => {
+                            if (!checkUnsavedChanges("Test Optimization")) return;
+
+                            const file = fileInput.files[0];
+                            if (!file) return;
+
+                            const formData = new FormData();
+                            formData.append('file', file);
+
+                            runBtn.setAttribute('disabled', 'disabled');
+                            runBtn.innerText = "Analyzing...";
+
+                            let url = ApiClient.getUrl('ImageOptimizer/Test');
+                            if (!url.startsWith('http://') && !url.startsWith('https://')) {
+                                const serverAddress = (typeof ApiClient.serverAddress === 'function') ? ApiClient.serverAddress() : (ApiClient.serverAddress || "");
+                                url = serverAddress + (url.startsWith('/') ? '' : '/') + url;
+                            }
+
+                            fetch(url, {
+                                method: 'POST',
+                                body: formData,
+                                headers: {
+                                    'Authorization': getAuthHeader()
+                                }
+                            })
+                            .then(response => {
+                                if (!response.ok) {
+                                    throw response;
+                                }
+                                return response.json();
+                            })
+                            .then(data => {
+                                page.querySelector('#testResultContainer').style.display = 'block';
+                                
+                                const originalSizeVal = renderSize(data.OriginalSize);
+                                const optimizedSizeVal = renderSize(data.OptimizedSize);
+                                const percent = ((data.OriginalSize - data.OptimizedSize) / data.OriginalSize * 100).toFixed(1);
+
+                                let compressionDetails = "";
+                                if (data.OptimizedType === "image/jpeg") {
+                                    compressionDetails = "Quality: " + data.JpegQuality + " | Progressive: " + (data.JpegProgressive ? "Enabled" : "Disabled") + " | Chroma Subsampling: 4:2:0";
+                                } else if (data.OptimizedType === "image/webp") {
+                                    compressionDetails = "Quality: " + data.WebpQuality + " | Mode: " + (data.WebpLossless ? "Lossless" : "Lossy (Webp)");
+                                } else if (data.OptimizedType === "image/png") {
+                                    compressionDetails = "ZLib Level: " + data.PngCompressionLevel + " | Filter pass: AllFilters";
+                                }
+
+                                page.querySelector('#sizeComparisonText').innerText = "Simulation succeeded. Storage decreased by " + percent + "% (" + originalSizeVal + " down to " + optimizedSizeVal + ")";
+                                page.querySelector('#lblOriginalMeta').innerText = "Format: " + data.OriginalType + " | Size: " + originalSizeVal + " | Dimensions: " + data.OriginalWidth + "x" + data.OriginalHeight + "px";
+                                page.querySelector('#lblOptimizedMeta').innerText = "Format: " + data.OptimizedType + " | Size: " + optimizedSizeVal + " | Dimensions: " + data.OptimizedWidth + "x" + data.OptimizedHeight + "px | Specs: " + compressionDetails + " | Time: " + data.ProcessingTimeMs + "ms | Visual Fidelity: " + data.FidelityScore + "/100";
+
+                                page.querySelector('#imgOriginalPreview').src = data.OriginalBase64;
+                                page.querySelector('#imgOptimizedPreview').src = data.OptimizedBase64;
+                            })
+                            .catch(err => {
+                                if (err && typeof err.text === 'function') {
+                                    err.text().then(text => {
+                                        alert("Manual simulation failed: Status " + err.status + " - " + text);
+                                    });
+                                } else {
+                                    alert("Manual simulation failed: " + (err.message || err));
+                                }
+                            })
+                            .finally(() => {
+                                runBtn.removeAttribute('disabled');
+                                runBtn.innerText = "Run Manual Test";
+                            });
+                        });
+                    }
+
+                    if (btnSearchMetadata) {
+                        btnSearchMetadata.addEventListener('click', () => {
+                            const name = txtSearchMovieName.value.trim();
+                            const imdb = txtSearchImdbId.value.trim();
+
+                            if (!name && !imdb) {
+                                alert("Please enter a movie title or IMDb ID.");
+                                return;
+                            }
+
+                            btnSearchMetadata.setAttribute('disabled', 'disabled');
+                            btnSearchMetadata.innerText = "Searching...";
+                            divSearchMetadataResults.style.display = 'none';
+                            selectMetadataResult.innerHTML = '';
+
+                            const url = ApiClient.getUrl('ImageOptimizer/Metadata/Search?query=' + encodeURIComponent(name) + '&imdbId=' + encodeURIComponent(imdb));
+                            
+                            ApiClient.getJSON(url)
+                            .then(results => {
+                                if (results.length === 0) {
+                                    alert("No matches containing remote image assets were returned.");
+                                    return;
+                                }
+
+                                results.forEach(item => {
+                                    const opt = document.createElement('option');
+                                    opt.value = item.ImageUrl;
+                                    opt.innerText = item.Name + (item.Year ? " (" + item.Year + ")" : "");
+                                    selectMetadataResult.appendChild(opt);
+                                });
+
+                                divSearchMetadataResults.style.display = 'block';
+                            })
+                            .catch(err => {
+                                alert("Search failed: " + (err.message || err));
+                            })
+                            .finally(() => {
+                                btnSearchMetadata.removeAttribute('disabled');
+                                btnSearchMetadata.innerText = "Search Providers";
+                            });
+                        });
+                    }
+
+                    if (btnRunMetadataTest) {
+                        btnRunMetadataTest.addEventListener('click', () => {
+                            const imageUrl = selectMetadataResult.value;
+                            if (!imageUrl) return;
+
+                            if (!checkUnsavedChanges("Remote Metadata Test")) return;
+
+                            btnRunMetadataTest.setAttribute('disabled', 'disabled');
+                            btnRunMetadataTest.innerText = "Downloading & Testing...";
+
+                            const url = ApiClient.getUrl('ImageOptimizer/Metadata/Test?imageUrl=' + encodeURIComponent(imageUrl));
+                            
+                            ApiClient.ajax({
+                                type: 'POST',
+                                url: url
+                            })
+                            .then(response => response.json())
+                            .then(data => {
+                                page.querySelector('#testResultContainer').style.display = 'block';
+                                
+                                const originalSizeVal = renderSize(data.OriginalSize);
+                                const optimizedSizeVal = renderSize(data.OptimizedSize);
+                                const percent = ((data.OriginalSize - data.OptimizedSize) / data.OriginalSize * 100).toFixed(1);
+
+                                let compressionDetails = "";
+                                if (data.OptimizedType === "image/jpeg") {
+                                    compressionDetails = "Quality: " + data.JpegQuality + " | Progressive: " + (data.JpegProgressive ? "Enabled" : "Disabled") + " | Chroma Subsampling: 4:2:0";
+                                } else if (data.OptimizedType === "image/webp") {
+                                    compressionDetails = "Quality: " + data.WebpQuality + " | Mode: " + (data.WebpLossless ? "Lossless" : "Lossy (Webp)");
+                                } else if (data.OptimizedType === "image/png") {
+                                    compressionDetails = "ZLib Level: " + data.PngCompressionLevel + " | Filter pass: AllFilters";
+                                }
+
+                                page.querySelector('#sizeComparisonText').innerText = "On-the-fly metadata test succeeded. Storage decreased by " + percent + "% (" + originalSizeVal + " down to " + optimizedSizeVal + ")";
+                                page.querySelector('#lblOriginalMeta').innerText = "Format: " + data.OriginalType + " | Size: " + originalSizeVal + " | Dimensions: " + data.OriginalWidth + "x" + data.OriginalHeight + "px";
+                                page.querySelector('#lblOptimizedMeta').innerText = "Format: " + data.OptimizedType + " | Size: " + optimizedSizeVal + " | Dimensions: " + data.OptimizedWidth + "x" + data.OptimizedHeight + "px | Specs: " + compressionDetails + " | Time: " + data.ProcessingTimeMs + "ms | Visual Fidelity: " + data.FidelityScore + "/100";
+
+                                page.querySelector('#imgOriginalPreview').src = data.OriginalBase64;
+                                page.querySelector('#imgOptimizedPreview').src = data.OptimizedBase64;
+                            })
+                            .catch(err => {
+                                alert("Metadata optimization failed: " + (err.message || err));
+                            })
+                            .finally(() => {
+                                btnRunMetadataTest.removeAttribute('disabled');
+                                btnRunMetadataTest.innerText = "Download & Test Optimization";
+                            });
+                        });
+                    }
+
+                    if (btnRunBenchmark) {
+                        btnRunBenchmark.addEventListener('click', async () => {
+                            if (!checkUnsavedChanges("Benchmarker Run")) return;
+
+                            btnRunBenchmark.setAttribute('disabled', 'disabled');
+                            benchmarkStatus.style.display = 'block';
+                            benchmarkStatus.style.color = '#ffcc00';
+                            benchmarkStatus.innerText = "Harvesting home page image references from User views, Resume, Next Up, and Latest shelves...";
+                            benchmarkResultsContainer.style.display = 'none';
+
+                            try {
+                                const userId = ApiClient.getCurrentUserId ? ApiClient.getCurrentUserId() : Dashboard.getCurrentUserId();
+                                
+                                const [userViews, resumeItems, nextUpItems, latestItems] = await Promise.all([
+                                    ApiClient.getJSON(ApiClient.getUrl('Users/' + userId + '/Views')),
+                                    ApiClient.getJSON(ApiClient.getUrl('Users/' + userId + '/Items/Resume?Limit=12')),
+                                    ApiClient.getJSON(ApiClient.getUrl('Shows/NextUp?UserId=' + userId + '&Limit=12')),
+                                    ApiClient.getJSON(ApiClient.getUrl('Users/' + userId + '/Items/Latest?Limit=12'))
+                                ]);
+
+                                const items = [...(userViews.Items || []), ...(resumeItems.Items || []), ...(nextUpItems.Items || []), ...(latestItems.Items || [])];
+                                
+                                const uniqueIds = new Set();
+                                const baseImageUrls = [];
+
+                                items.forEach(item => {
+                                    if (item.Id && !uniqueIds.has(item.Id)) {
+                                        uniqueIds.add(item.Id);
+                                        let imageType = null;
+                                        let tag = null;
+
+                                        if (item.ImageTags && item.ImageTags.Primary) {
+                                            imageType = 'Primary';
+                                            tag = item.ImageTags.Primary;
+                                        } else if (item.ImageTags && item.ImageTags.Thumb) {
+                                            imageType = 'Thumb';
+                                            tag = item.ImageTags.Thumb;
+                                        } else if (item.BackdropImageTags && item.BackdropImageTags.length > 0) {
+                                            imageType = 'Backdrop';
+                                            tag = item.BackdropImageTags[0];
+                                        }
+
+                                        if (imageType) {
+                                            const url = ApiClient.getUrl('Items/' + item.Id + '/Images/' + imageType + '?tag=' + tag);
+                                            baseImageUrls.push(url);
+                                        }
+                                    }
+                                });
+
+                                if (baseImageUrls.length === 0) {
+                                    benchmarkStatus.innerText = "Your home page is empty. Fetching generic library items to run mock simulation...";
+                                    const fallbackList = await ApiClient.getJSON(ApiClient.getUrl('Users/' + userId + '/Items?Limit=20&Recursive=true'));
+                                    (fallbackList.Items || []).forEach(item => {
+                                        if (item.Id && item.ImageTags && item.ImageTags.Primary) {
+                                            baseImageUrls.push(ApiClient.getUrl('Items/' + item.Id + '/Images/Primary?tag=' + item.ImageTags.Primary));
+                                        }
+                                    });
+                                }
+
+                                if (baseImageUrls.length === 0) {
+                                    throw new Error("No image assets found anywhere in your active media libraries to perform simulation.");
+                                }
+
+                                const numFiles = baseImageUrls.length;
+                                benchmarkStatus.innerText = "Harvested " + numFiles + " unique home page images. Preparing Simulation Sequence...";
+
+                                const calcProjections = (totalBytes) => {
+                                    const totalBits = totalBytes * 8;
+                                    const concurrentPipes = 6;
+                                    const roundTrips = Math.ceil(numFiles / concurrentPipes);
+
+                                    const tx4G = totalBits / 25000000;
+                                    const latency4G = roundTrips * 0.045;
+                                    const total4G = tx4G + latency4G;
+
+                                    const tx5G = totalBits / 150000000;
+                                    const latency5G = roundTrips * 0.030;
+                                    const total5G = tx5G + latency5G;
+
+                                    return {
+                                        t4G: total4G.toFixed(2) + "s",
+                                        t5G: total5G.toFixed(2) + "s"
+                                    };
+                                };
+
+                                const cacheBuster = "test_cb=" + Math.random().toString(36).substring(7);
+
+                                // RUN 1: Bypassed Original
+                                benchmarkStatus.innerText = "Running Test 1 of 3: Fetching standard raw original images...";
+                                const run1Urls = baseImageUrls.map(u => u + "&bypassOptimizer=true&" + cacheBuster);
+                                const startRun1 = performance.now();
+                                const results1 = await fetchBatchInParallel(run1Urls);
+                                const totalTime1 = (performance.now() - startRun1) / 1000;
+                                const totalSize1 = results1.reduce((acc, r) => acc + r.size, 0);
+                                const avgLatency1 = results1.reduce((acc, r) => acc + r.duration, 0) / numFiles;
+
+                                // RUN 2: Optimized Desktop
+                                benchmarkStatus.innerText = "Running Test 2 of 3: Fetching optimized desktop WebP/JPG images...";
+                                const run2Urls = baseImageUrls.map(u => u + "&" + cacheBuster);
+                                const startRun2 = performance.now();
+                                const results2 = await fetchBatchInParallel(run2Urls);
+                                const totalTime2 = (performance.now() - startRun2) / 1000;
+                                const totalSize2 = results2.reduce((acc, r) => acc + r.size, 0);
+                                const avgLatency2 = results2.reduce((acc, r) => acc + r.duration, 0) / numFiles;
+
+                                // RUN 3: Optimized Mobile
+                                benchmarkStatus.innerText = "Running Test 3 of 3: Fetching optimized forced mobile client layout assets...";
+                                const run3Urls = baseImageUrls.map(u => u + "&forceMobileProfile=true&" + cacheBuster);
+                                const startRun3 = performance.now();
+                                const results3 = await fetchBatchInParallel(run3Urls);
+                                const totalTime3 = (performance.now() - startRun3) / 1000;
+                                const totalSize3 = results3.reduce((acc, r) => acc + r.size, 0);
+                                const avgLatency3 = results3.reduce((acc, r) => acc + r.duration, 0) / numFiles;
+
+                                page.querySelector('#benchFilesRun1').innerText = numFiles + " images";
+                                page.querySelector('#benchFilesRun2').innerText = numFiles + " images";
+                                page.querySelector('#benchFilesRun3').innerText = numFiles + " images";
+
+                                page.querySelector('#benchSizeRun1').innerText = renderSize(totalSize1);
+                                page.querySelector('#benchSizeRun2').innerText = renderSize(totalSize2);
+                                page.querySelector('#benchSizeRun3').innerText = renderSize(totalSize3);
+
+                                page.querySelector('#benchLatencyRun1').innerText = avgLatency1.toFixed(0) + " ms";
+                                page.querySelector('#benchLatencyRun2').innerText = avgLatency2.toFixed(0) + " ms";
+                                page.querySelector('#benchLatencyRun3').innerText = avgLatency3.toFixed(0) + " ms";
+
+                                page.querySelector('#benchTimeRun1').innerText = totalTime1.toFixed(2) + "s";
+                                page.querySelector('#benchTimeRun2').innerText = totalTime2.toFixed(2) + "s";
+                                page.querySelector('#benchTimeRun3').innerText = totalTime3.toFixed(2) + "s";
+
+                                const proj1 = calcProjections(totalSize1);
+                                const proj2 = calcProjections(totalSize2);
+                                const proj3 = calcProjections(totalSize3);
+
+                                page.querySelector('#proj4GRun1').innerText = proj1.t4G;
+                                page.querySelector('#proj4GRun2').innerText = proj2.t4G;
+                                page.querySelector('#proj4GRun3').innerText = proj3.t4G;
+
+                                page.querySelector('#proj5GRun1').innerText = proj1.t5G;
+                                page.querySelector('#proj5GRun2').innerText = proj2.t5G;
+                                page.querySelector('#proj5GRun3').innerText = proj3.t5G;
+
+                                benchmarkStatus.style.color = '#00cc66';
+                                benchmarkStatus.innerText = "Simulation successfully completed. Comparative diagnostics loaded below.";
+                                benchmarkResultsContainer.style.display = 'block';
+
+                            } catch (err) {
+                                benchmarkStatus.style.color = '#cc0000';
+                                benchmarkStatus.innerText = "Benchmark failed: " + (err.message || err);
+                            } finally {
+                                btnRunBenchmark.removeAttribute('disabled');
+                            }
+                        });
+                    }
+
+                    const renderSweeperTable = (results, totalOriginal, totalOptimized, isDryRun) => {
+                        tbodySweeperResults.innerHTML = '';
+                        let skippedCount = 0;
+                        let compressedCount = 0;
+
+                        results.forEach(item => {
+                            const tr = document.createElement('tr');
+                            tr.style.borderBottom = '1px solid #444';
+
+                            const tdPath = document.createElement('td');
+                            tdPath.style.padding = '0.50em';
+                            tdPath.style.wordBreak = 'break-all';
+                            tdPath.innerText = item.Path;
+
+                            const tdOrigSize = document.createElement('td');
+                            tdOrigSize.style.padding = '0.50em';
+                            tdOrigSize.innerText = item.ContentType + " (" + renderSize(item.OriginalSize) + ")";
+
+                            const tdOrigDim = document.createElement('td');
+                            tdOrigDim.style.padding = '0.50em';
+                            tdOrigDim.innerText = item.OriginalDim;
+
+                            const tdOptSize = document.createElement('td');
+                            tdOptSize.style.padding = '0.50em';
+                            tdOptSize.innerText = item.NewContentType + " (" + renderSize(item.OptimizedSize) + ")";
+
+                            const tdOptDim = document.createElement('td');
+                            tdOptDim.style.padding = '0.50em';
+                            tdOptDim.innerText = item.OptimizedDim;
+
+                            if (item.OriginalDim !== item.OptimizedDim) {
+                                tdOptDim.style.color = '#00cc66';
+                                tdOptDim.style.fontWeight = 'bold';
+                            }
+
+                            const tdSaved = document.createElement('td');
+                            tdSaved.style.padding = '0.50em';
+
+                            if (item.SavedStatus === "Purged" || item.SavedStatus === "DryRunPurged") {
+                                tdSaved.style.color = '#ff4444';
+                                tdSaved.innerText = isDryRun
+                                    ? "[Dry Run] Potential Purge: Saved " + renderSize(item.OriginalSize)
+                                    : "Purged: Saved " + renderSize(item.OriginalSize);
+                                compressedCount++;
+                            } else if (item.SavedStatus === "NotImprovedEnough") {
+                                tdSaved.style.color = '#ffaa00';
+                                const minImprovement = page.querySelector('#txtMinImprovementPercentage').value;
+                                tdSaved.innerText = "Skipped (Shrunk by " + item.ReductionPercent + "% but needs " + minImprovement + "%)";
+                                skippedCount++;
+                            } else {
+                                tdSaved.style.color = '#00cc66';
+                                const diff = item.OriginalSize - item.OptimizedSize;
+                                const savings = diff > 0 ? ((diff / item.OriginalSize) * 100).toFixed(1) : 0;
+                                tdSaved.innerText = isDryRun
+                                    ? "[Dry Run] Potential: " + renderSize(diff) + " (" + savings + "%) | Fidelity: " + item.FidelityScore + "/100"
+                                    : renderSize(diff) + " (" + savings + "%) | Fidelity: " + item.FidelityScore + "/100";
+                                compressedCount++;
+                            }
+
+                            tr.appendChild(tdPath);
+                            tr.appendChild(tdOrigSize);
+                            tr.appendChild(tdOrigDim);
+                            tr.appendChild(tdOptSize);
+                            tr.appendChild(tdOptDim);
+                            tr.appendChild(tdSaved);
+                            tbodySweeperResults.appendChild(tr);
+                        });
+
+                        const totalDiff = totalOriginal - totalOptimized;
+                        const totalSavings = totalOriginal > 0 ? ((totalDiff / totalOriginal) * 100).toFixed(1) : 0;
+
+                        sweeperSummaryFooter.innerHTML = '';
+
+                        const divTotal = document.createElement('div');
+                        divTotal.style.marginBottom = '0.5em';
+                        divTotal.innerHTML = isDryRun
+                            ? "<strong style='color:#ffaa00;'>[DRY RUN - NO FILES CHANGED]</strong> " + results.length + " assets evaluated | " + compressedCount + " potentially compressable | " + skippedCount + " skipped"
+                            : "TOTAL RUN STATISTICS: " + results.length + " assets evaluated | " + compressedCount + " compressed | " + skippedCount + " skipped";
+
+                        const divSavings = document.createElement('div');
+                        divSavings.style.color = '#00cc66';
+                        divSavings.innerText = isDryRun
+                            ? "Total original size: " + renderSize(totalOriginal) + " | Potential new size: " + renderSize(totalOptimized) + " | Potentially saved: " + renderSize(totalDiff) + " (" + totalSavings + "% Potentially Saved)"
+                            : "Total original size: " + renderSize(totalOriginal) + " | Total optimized size: " + renderSize(totalOptimized) + " | Saved: " + renderSize(totalDiff) + " (" + totalSavings + "% Saved)";
+
+                        sweeperSummaryFooter.appendChild(divTotal);
+                        sweeperSummaryFooter.appendChild(divSavings);
+                    };
+
+                    let currentSweepId = "";
+                    let nextSweepIndex = 0;
+
+                    const executeSweeperBatch = (dryRun, backup, accumResults, accumOrig, accumOpt) => {
+                        const getTimingString = (totalCount) => {
+                            const elapsedMs = Date.now() - sweeperStartTime;
+                            const minutes = Math.floor(elapsedMs / 60000);
+                            const seconds = Math.floor((elapsedMs % 60000) / 1000);
+                            const avgSeconds = totalCount > 0 ? (elapsedMs / 1000 / totalCount).toFixed(4) : "0.0000";
+                            return "Processed " + totalCount + " files in " + minutes + " minutes, " + seconds + " seconds, averaging 1 file every " + avgSeconds + " seconds.";
+                        };
+
+                        if (stopSweeperRequest) {
+                            sweeperStatusBlock.style.color = '#ffaa00';
+                            sweeperStatusBlock.innerText = "Sweep paused by administrator. " + getTimingString(accumResults.length);
+                            isSweeperRunning = false;
+                            btnSweeperDryRun.removeAttribute('disabled');
+                            btnSweeperLiveRun.removeAttribute('disabled');
+                            btnSweeperPause.style.display = 'none';
+                            return;
+                        }
+
+                        const startIndex = nextSweepIndex;
+
+                        ApiClient.ajax({
+                            type: 'POST',
+                            url: ApiClient.getUrl('ImageOptimizer/Sweeper/Run?dryRun=' + dryRun + '&backup=' + backup + '&startIndex=' + startIndex + '&sweepId=' + encodeURIComponent(currentSweepId))
+                        })
+                        .then(response => response.json())
+                        .then(data => {
+                            lastSweeperData = data;
+                            nextSweepIndex = (typeof data.NextIndex === 'number') ? data.NextIndex : (nextSweepIndex + (data.Results ? data.Results.length : 0));
+
+                            if (!data.Results || data.Results.length === 0) {
+                                sweeperStatusBlock.style.color = '#00cc66';
+                                sweeperStatusBlock.innerText = "Library sweep fully completed! " + getTimingString(accumResults.length);
+                                isSweeperRunning = false;
+                                btnSweeperDryRun.removeAttribute('disabled');
+                                btnSweeperLiveRun.removeAttribute('disabled');
+                                btnSweeperPause.style.display = 'none';
+                                return;
+                            }
+
+                            const newResults = accumResults.concat(data.Results);
+                            let batchOrig = 0;
+                            let batchOpt = 0;
+                            data.Results.forEach(item => {
+                                if (item.SavedStatus === "Saved" || item.SavedStatus === "DryRun" || item.SavedStatus === "Purged" || item.SavedStatus === "DryRunPurged") {
+                                    batchOrig += item.OriginalSize;
+                                    batchOpt += item.OptimizedSize;
+                                }
+                            });
+
+                            const newOrig = accumOrig + batchOrig;
+                            const newOpt = accumOpt + batchOpt;
+
+                            lastSweeperData.Results = newResults;
+                            lastSweeperData.TotalOriginal = newOrig;
+                            lastSweeperData.TotalOptimized = newOpt;
+
+                            sweeperResultsContainer.style.display = 'block';
+                            btnSaveSweeperReport.style.display = 'block';
+                            renderSweeperTable(newResults, newOrig, newOpt, dryRun);
+
+                            const elapsedSeconds = (Date.now() - sweeperStartTime) / 1000;
+                            const speed = elapsedSeconds > 0 ? (newResults.length / elapsedSeconds).toFixed(1) : 0;
+                            sweeperStatusBlock.innerText = "Optimizing batch... Progress: " + newResults.length + " images processed. Speed: " + speed + " files/sec.";
+
+                            executeSweeperBatch(dryRun, backup, newResults, newOrig, newOpt);
+                        })
+                        .catch(err => {
+                            sweeperStatusBlock.style.color = '#cc0000';
+                            sweeperStatusBlock.innerText = "Sweep halted on exception: " + (err.message || err);
+                            isSweeperRunning = false;
+                            btnSweeperDryRun.removeAttribute('disabled');
+                            btnSweeperLiveRun.removeAttribute('disabled');
+                            btnSweeperPause.style.display = 'none';
+                        });
+                    };
+
+                    const triggerSweeper = (dryRun) => {
+                        if (!checkUnsavedChanges("Sweeper Run")) return;
+
+                        const procMetadata = page.querySelector('#chkProcessMetadata').checked;
+                        const procCollections = page.querySelector('#chkProcessCollections').checked;
+                        const procPlaylists = page.querySelector('#chkProcessPlaylists').checked;
+                        const chkSmart = page.querySelector('#chkProcessSmartlists');
+                        const procSmartlists = chkSmart ? chkSmart.checked : false;
+                        const procCovers = page.querySelector('#chkProcessLibraryCovers').checked;
+                        const procProfiles = page.querySelector('#chkProcessUserProfiles').checked;
+                        const procTrickplay = page.querySelector('#chkProcessTrickplay').checked;
+                        const hasMediaFolders = !!tempIncludedLibraries;
+
+                        if (!procMetadata && !procCollections && !procPlaylists && !procSmartlists && !procCovers && !procProfiles && !procTrickplay && !hasMediaFolders) {
+                            sweeperStatusBlock.style.display = 'block';
+                            sweeperStatusBlock.style.color = '#ffaa00';
+                            sweeperStatusBlock.innerText = "Notice: No items or folders have been selected. Please choose at least one area to process (#1 to #7) or configure media folders under Option #8 before starting a library sweep.";
+                            sweeperResultsContainer.style.display = 'none';
+                            btnSaveSweeperReport.style.display = 'none';
+                            tbodySweeperResults.innerHTML = '';
+                            return;
+                        }
+
+                        isSweeperRunning = true;
+                        stopSweeperRequest = false;
+                        sweeperStartTime = Date.now();
+                        nextSweepIndex = 0;
+                        currentSweepId = new Date().toISOString().replace(/[^0-9]/g, '').substring(0, 14) + '_' + Math.random().toString(36).substring(2, 8);
+
+                        btnSweeperDryRun.setAttribute('disabled', 'disabled');
+                        btnSweeperLiveRun.setAttribute('disabled', 'disabled');
+                        btnSweeperPause.removeAttribute('disabled');
+                        btnSweeperPause.style.display = 'block';
+
+                        sweeperStatusBlock.style.display = 'block';
+                        sweeperStatusBlock.style.color = '#ffcc00';
+                        sweeperStatusBlock.innerText = "Initializing library analysis scan... Please wait.";
+                        sweeperResultsContainer.style.display = 'none';
+                        btnSaveSweeperReport.style.display = 'none';
+                        tbodySweeperResults.innerHTML = '';
+
+                        const backup = page.querySelector('#chkBackupBeforeSweep').checked;
+                        executeSweeperBatch(dryRun, backup, [], 0, 0);
+                    };
+
+                    if (btnSweeperDryRun) btnSweeperDryRun.addEventListener('click', () => triggerSweeper(true));
+                    if (btnSweeperLiveRun) btnSweeperLiveRun.addEventListener('click', () => triggerSweeper(false));
+
+                    if (btnSweeperPause) {
+                        btnSweeperPause.addEventListener('click', () => {
+                            stopSweeperRequest = true;
+                            sweeperStatusBlock.innerText = "Halting operation after current batch... Please wait.";
+                            btnSweeperPause.setAttribute('disabled', 'disabled');
+                        });
+                    }
+
+                    if (btnSweeperUndo) {
+                        btnSweeperUndo.addEventListener('click', () => {
+                            sweeperStatusBlock.style.display = 'block';
+                            sweeperStatusBlock.style.color = '#ffcc00';
+                            sweeperStatusBlock.innerText = "Restoring most recent sweep backup... Please wait.";
+                            sweeperResultsContainer.style.display = 'none';
+                            btnSaveSweeperReport.style.display = 'none';
+
+                            btnSweeperDryRun.setAttribute('disabled', 'disabled');
+                            btnSweeperLiveRun.setAttribute('disabled', 'disabled');
+                            btnSweeperUndo.setAttribute('disabled', 'disabled');
+                            btnSweeperPurge.setAttribute('disabled', 'disabled');
+
+                            ApiClient.ajax({
+                                type: 'POST',
+                                url: ApiClient.getUrl('ImageOptimizer/Sweeper/Undo')
+                            })
+                            .then(response => response.json())
+                            .then(data => {
+                                if (!data.BackupFolder) {
+                                    sweeperStatusBlock.style.color = '#ffaa00';
+                                    sweeperStatusBlock.innerText = "There is no sweep backup left to restore.";
+                                    return;
+                                }
+                                sweeperStatusBlock.style.color = data.FailedCount ? '#ffaa00' : '#00cc66';
+                                sweeperStatusBlock.innerText = "Undo finished. Restored " + data.RestoredCount + " files from backup folder '" + data.BackupFolder + "'."
+                                    + (data.FailedCount ? " " + data.FailedCount + " files could not be restored (see the Jellyfin log); the backup folder was kept." : "");
+                            })
+                            .catch(err => {
+                                sweeperStatusBlock.style.color = '#cc0000';
+                                sweeperStatusBlock.innerText = "Undo failed: " + (err.message || err);
+                            })
+                            .finally(() => {
+                                btnSweeperDryRun.removeAttribute('disabled');
+                                btnSweeperLiveRun.removeAttribute('disabled');
+                                btnSweeperUndo.removeAttribute('disabled');
+                                btnSweeperPurge.removeAttribute('disabled');
+                            });
+                        });
+                    }
+
+                    if (btnSweeperPurge) {
+                        btnSweeperPurge.addEventListener('click', () => {
+                            if (!checkUnsavedChanges("Purge Backups")) return;
+                            if (!confirm("Are you sure you want to permanently delete all uncompressed backup folders? This action cannot be undone.")) {
+                                return;
+                            }
+
+                            sweeperStatusBlock.style.display = 'block';
+                            sweeperStatusBlock.style.color = '#ffcc00';
+                            sweeperStatusBlock.innerText = "Purging all uncompressed backup folders... Please wait.";
+                            sweeperResultsContainer.style.display = 'none';
+                            btnSaveSweeperReport.style.display = 'none';
+
+                            btnSweeperDryRun.setAttribute('disabled', 'disabled');
+                            btnSweeperLiveRun.setAttribute('disabled', 'disabled');
+                            btnSweeperUndo.setAttribute('disabled', 'disabled');
+                            btnSweeperPurge.setAttribute('disabled', 'disabled');
+
+                            ApiClient.ajax({
+                                type: 'POST',
+                                url: ApiClient.getUrl('ImageOptimizer/Sweeper/Purge')
+                            })
+                            .then(response => response.json())
+                            .then(data => {
+                                if (data.FolderCount === 0) {
+                                    sweeperStatusBlock.style.color = '#ffaa00';
+                                    sweeperStatusBlock.innerText = "There are no backups available to delete.";
+                                    return;
+                                }
+                                sweeperStatusBlock.style.color = '#00cc66';
+                                sweeperStatusBlock.innerText = "Purge complete. Successfully deleted " + data.FolderCount + " backup directories, reclaiming " + renderSize(data.ReclaimedBytes) + " of drive space.";
+                            })
+                            .catch(err => {
+                                sweeperStatusBlock.style.color = '#cc0000';
+                                sweeperStatusBlock.innerText = "Purge failed: " + (err.message || err);
+                            })
+                            .finally(() => {
+                                btnSweeperDryRun.removeAttribute('disabled');
+                                btnSweeperLiveRun.removeAttribute('disabled');
+                                btnSweeperUndo.removeAttribute('disabled');
+                                btnSweeperPurge.removeAttribute('disabled');
+                            });
+                        });
+                    }
+
+                    if (btnSweeperResetReg) {
+                        btnSweeperResetReg.addEventListener('click', () => {
+                            if (!confirm("Are you sure you want to reset the sweep history? This will allow future sweeps to re-examine all previously processed images.")) {
+                                return;
+                            }
+
+                            sweeperStatusBlock.style.display = 'block';
+                            sweeperStatusBlock.style.color = '#ffcc00';
+                            sweeperStatusBlock.innerText = "Resetting optimization history registry... Please wait.";
+
+                            ApiClient.ajax({
+                                type: 'POST',
+                                url: ApiClient.getUrl('ImageOptimizer/Sweeper/ResetRegistry')
+                            })
+                            .then(response => response.json())
+                            .then(() => {
+                                sweeperStatusBlock.style.color = '#00cc66';
+                                sweeperStatusBlock.innerText = "Sweep history successfully cleared. All library images can now be re-swept.";
+                            })
+                            .catch(err => {
+                                sweeperStatusBlock.style.color = '#cc0000';
+                                sweeperStatusBlock.innerText = "Reset failed: " + (err.message || err);
+                            });
+                        });
+                    }
+
+                    if (btnSaveSweeperReport) {
+                        btnSaveSweeperReport.addEventListener('click', () => {
+                            if (!lastSweeperData) return;
+
+                            const isDryRun = !!lastSweeperData.IsDryRun;
+                            let text = "IRUKANDJI IMAGE OPTIMIZER SWEEPER REPORT" + (isDryRun ? " (DRY RUN - NO FILES MODIFIED)" : "") + "\r\n";
+                            text += "Date: " + new Date().toISOString() + "\r\n";
+                            text += "================================================================================\r\n\r\n";
+
+                            lastSweeperData.Results.forEach((item, idx) => {
+                                const diff = item.OriginalSize - item.OptimizedSize;
+                                const pct = diff > 0 ? ((diff / item.OriginalSize) * 100).toFixed(1) : 0;
+                                text += (idx + 1) + ". " + item.Path + "\r\n";
+                                text += "   Original:  " + item.ContentType + " | " + renderSize(item.OriginalSize) + " | " + item.OriginalDim + "\r\n";
+                                text += "   Optimized: " + item.NewContentType + " | " + renderSize(item.OptimizedSize) + " | " + item.OptimizedDim + "\r\n";
+                                text += "   Reduction: " + renderSize(diff) + " (" + pct + ")\r\n\r\n";
+                            });
+
+                            const totalDiff = lastSweeperData.TotalOriginal - lastSweeperData.TotalOptimized;
+                            const totalSavings = lastSweeperData.TotalOriginal > 0 ? ((totalDiff / lastSweeperData.TotalOriginal) * 100).toFixed(1) : 0;
+
+                            text += "================================================================================\r\n";
+                            text += "SUMMARY RESULTS:\r\n";
+                            text += "   Total Files Scanned:   " + lastSweeperData.Results.length + "\r\n";
+                            text += "   Total Original Size:   " + renderSize(lastSweeperData.TotalOriginal) + "\r\n";
+                            if (isDryRun) {
+                                text += "   Potential New Size:    " + renderSize(lastSweeperData.TotalOptimized) + "\r\n";
+                                text += "   Potential Savings:     " + renderSize(totalDiff) + " (" + totalSavings + "% Saved)\r\n";
+                            } else {
+                                text += "   Total Optimized Size:  " + renderSize(lastSweeperData.TotalOptimized) + "\r\n";
+                                text += "   Total Storage Saved:   " + renderSize(totalDiff) + " (" + totalSavings + "% Saved)\r\n";
+                            }
+
+                            const blob = new Blob([text], { type: 'text/plain' });
+                            const link = document.createElement('a');
+                            link.href = URL.createObjectURL(blob);
+                            link.download = "Irukandji_Sweeper_Report_" + Date.now() + ".txt";
+                            link.click();
+                        });
+                    }
+                });
+
+                document.querySelector('#imageOptimizerForm').addEventListener('submit', function (e) {
+                    e.preventDefault();
+                    const page = document.querySelector('#imageOptimizerConfigPage');
+
+                    if (!isBackupPathVerified) {
+                        alert("You have modified your backup folder path but have not tested access permissions yet. Click 'Test Path Access' and confirm permissions are granted before saving.");
+                        return false;
+                    }
+
+                    ApiClient.getPluginConfiguration(pluginId).then(function (config) {
+                        const fields = [
+                            'EnableOnTheFlyTranscoding', 'EnableMetadataAvatarTranscoding',
+                            'ConvertPngToJpg', 'ConvertToWebpForTransparent', 'EnableInSidebar',
+                            'JpegProgressive', 'WebpLossless', 'EnableClientProfiling',
+                            'BlacklistCaseSensitive', 'BlacklistUseAndOperator', 'BackupBeforeSweep',
+                            'ProcessMetadata', 'ProcessCollections', 'ProcessPlaylists', 'ProcessSmartlists',
+                            'ProcessLibraryCovers', 'ProcessUserProfiles', 'ProcessTrickplay', 'PurgeTrickplay',
+                            'ResizeLibraryCovers', 'EnableTrickplayRecompression'
+                        ];
+
+                        const vals = [
+                            'JpegQuality', 'WebpQuality', 'PngCompressionLevel', 'MaxMetadataDimension',
+                            'MaxAvatarDimension', 'MobileJpegQuality', 'MobileWebpQuality', 'MobileMaxDimension',
+                            'MinImprovementPercentage', 'LibraryCoversWidth', 'MaxClientDimension'
+                        ];
+
+                        fields.forEach(f => {
+                            const el = page.querySelector('#chk' + f);
+                            if (el) config[f] = el.checked;
+                        });
+
+                        vals.forEach(v => {
+                            const el = page.querySelector('#txt' + v);
+                            if (el) config[v] = parseInt(el.value, 10);
+                        });
+
+                        const pathEl = page.querySelector('#txtBackupFolderPath');
+                        if (pathEl) config.BackupFolderPath = pathEl.value.trim();
+
+                        const blacklistEl = page.querySelector('#txtBlacklistWords');
+                        if (blacklistEl) config.BlacklistWords = blacklistEl.value.trim();
+
+                        const matchEl = page.querySelector('#selectBlacklistMatchLocation');
+                        if (matchEl) config.BlacklistMatchLocation = matchEl.value;
+
+                        config.IncludedLibraries = tempIncludedLibraries;
+
+                        ApiClient.updatePluginConfiguration(pluginId, config).then(function (result) {
+                            isFormDirty = false;
+                            allowBypass = false;
+                            page.querySelectorAll('.lblDirtyNotice').forEach(el => {
+                                el.style.display = 'none';
+                            });
+                            Dashboard.processPluginConfigurationUpdateResult(result);
+                        });
+                    });
+
+                    return false;
+                });
+            })();
+        </script>
+    </div>
+</body>
+</html>
