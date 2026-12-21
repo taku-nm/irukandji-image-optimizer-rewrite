@@ -335,7 +335,35 @@
                                         <input is="emby-input" type="number" id="txtMobileMaxDimension" name="MobileMaxDimension" label="Max Dim (px)" min="120" value="720" required />
                                     </div>
                                 </div>
-                                <div class="fieldDescription">Aggressive quality and resolution caps served to mobile users to save cell data. (Defaults: 50 JPEG / 45 WebP / 720px cap). Android TV, Fire TV, Apple TV and smart-TV clients are never treated as mobile.</div>
+                                <div class="fieldDescription">Aggressive quality and resolution caps served to mobile users to save cell data. (Defaults: 50 JPEG / 45 WebP / 720px cap). TVs and set-top boxes are never treated as mobile; they get the TV targets.</div>
+                            </div>
+                        </div>
+
+                        <div class="optimizer-grid">
+                            <div class="optimizer-column">
+                                <h3>TV Targets</h3>
+                                <div class="inline-setting-row">
+                                    <div class="compact-numeric-wrapper" style="width: 100px;">
+                                        <input is="emby-input" type="number" id="txtTvMaxWidth" name="TvMaxWidth" label="Max Width" min="0" value="3840" required />
+                                    </div>
+                                    <div class="compact-numeric-wrapper" style="width: 100px;">
+                                        <input is="emby-input" type="number" id="txtTvMaxHeight" name="TvMaxHeight" label="Max Height" min="0" value="2160" required />
+                                    </div>
+                                    <div class="compact-numeric-wrapper">
+                                        <input is="emby-input" type="number" id="txtTvJpegQuality" name="TvJpegQuality" label="JPEG Q" min="1" max="100" value="85" required />
+                                    </div>
+                                    <div class="compact-numeric-wrapper">
+                                        <input is="emby-input" type="number" id="txtTvWebpQuality" name="TvWebpQuality" label="WebP Q" min="1" max="100" value="85" required />
+                                    </div>
+                                </div>
+                                <div class="fieldDescription">Smart TVs (webOS, Tizen, Android TV, Fire TV, Chromecast, Roku, Apple TV), set-top boxes and consoles. Images fit inside this box and are never upscaled: a 3:2 photo becomes 3240&times;2160. 0 disables a side. (Defaults: 3840 &times; 2160, quality 85)</div>
+                                <div class="checkboxContainer checkboxContainer-withDescription">
+                                    <label>
+                                        <input type="checkbox" id="chkTvPreferJpeg" name="TvPreferJpeg" is="emby-checkbox" />
+                                        <span>Send JPEG instead of WebP to TVs in the photo viewer</span>
+                                    </label>
+                                    <div class="fieldDescription">Only if photos decode noticeably faster as JPEG on your TV. (Default: off)</div>
+                                </div>
                             </div>
                         </div>
 
@@ -354,7 +382,7 @@
                                         <input type="checkbox" id="chkOptimizePhotoViewer" name="OptimizePhotoViewer" is="emby-checkbox" checked />
                                         <span>Optimise photos opened in the viewer</span>
                                     </label>
-                                    <div class="fieldDescription">The web client opens photos through their download link for users who may download. When the browser loads that link as an image, serve it with the caps above instead of the original file. The viewer's download button still returns the original. (Default: on)</div>
+                                    <div class="fieldDescription">The web client opens photos through their download link for users who may download. When the browser loads that link as an image (recognised by its Sec-Fetch-Dest header, or on plain HTTP by an image Accept header from a signed-in client), serve it with the caps of the client's profile instead of the original file. The viewer's download button still returns the original. (Default: on)</div>
                                 </div>
                             </div>
                             <div class="optimizer-column">
@@ -809,7 +837,8 @@
                             '#chkPurgeTrickplay': !!config.PurgeTrickplay,
                             '#chkResizeLibraryCovers': config.ResizeLibraryCovers === true,
                             '#chkEnableTrickplayRecompression': config.EnableTrickplayRecompression === true,
-                            '#chkOptimizePhotoViewer': config.OptimizePhotoViewer !== false
+                            '#chkOptimizePhotoViewer': config.OptimizePhotoViewer !== false,
+                            '#chkTvPreferJpeg': config.TvPreferJpeg === true
                         };
 
                         // Map text or numerical properties defensively
@@ -822,6 +851,10 @@
                             '#txtMobileJpegQuality': (config.MobileJpegQuality !== undefined && config.MobileJpegQuality !== null) ? config.MobileJpegQuality : 50,
                             '#txtMobileWebpQuality': (config.MobileWebpQuality !== undefined && config.MobileWebpQuality !== null) ? config.MobileWebpQuality : 45,
                             '#txtMobileMaxDimension': config.MobileMaxDimension || 720,
+                            '#txtTvMaxWidth': (config.TvMaxWidth !== undefined && config.TvMaxWidth !== null) ? config.TvMaxWidth : 3840,
+                            '#txtTvMaxHeight': (config.TvMaxHeight !== undefined && config.TvMaxHeight !== null) ? config.TvMaxHeight : 2160,
+                            '#txtTvJpegQuality': config.TvJpegQuality || 85,
+                            '#txtTvWebpQuality': config.TvWebpQuality || 85,
                             '#txtMaxClientDimension': (config.MaxClientDimension !== undefined && config.MaxClientDimension !== null) ? config.MaxClientDimension : 1920,
                             '#txtBlacklistWords': config.BlacklistWords || "",
                             '#selectBlacklistMatchLocation': config.BlacklistMatchLocation || "anywhere",
@@ -2010,13 +2043,14 @@
                             'BlacklistCaseSensitive', 'BlacklistUseAndOperator', 'BackupBeforeSweep',
                             'ProcessMetadata', 'ProcessCollections', 'ProcessPlaylists', 'ProcessSmartlists',
                             'ProcessLibraryCovers', 'ProcessUserProfiles', 'ProcessTrickplay', 'PurgeTrickplay',
-                            'ResizeLibraryCovers', 'EnableTrickplayRecompression', 'OptimizePhotoViewer'
+                            'ResizeLibraryCovers', 'EnableTrickplayRecompression', 'OptimizePhotoViewer', 'TvPreferJpeg'
                         ];
 
                         const vals = [
                             'JpegQuality', 'WebpQuality', 'PngCompressionLevel', 'MaxMetadataDimension',
                             'MaxAvatarDimension', 'MobileJpegQuality', 'MobileWebpQuality', 'MobileMaxDimension',
-                            'MinImprovementPercentage', 'LibraryCoversWidth', 'MaxClientDimension'
+                            'MinImprovementPercentage', 'LibraryCoversWidth', 'MaxClientDimension',
+                            'TvMaxWidth', 'TvMaxHeight', 'TvJpegQuality', 'TvWebpQuality'
                         ];
 
                         fields.forEach(f => {

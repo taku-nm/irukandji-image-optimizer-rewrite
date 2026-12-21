@@ -53,6 +53,15 @@ namespace Irukandji.ImageOptimizer.Configuration
         public int MobileWebpQuality { get; set; } = 45;
         public int MobileMaxDimension { get; set; } = 720;
 
+        // TV profile (TVs, set-top boxes, consoles): fit inside TvMaxWidth x TvMaxHeight (4K by default), never upscale.
+        public int TvMaxWidth { get; set; } = 3840;
+        public int TvMaxHeight { get; set; } = 2160;
+        public int TvJpegQuality { get; set; } = 85;
+        public int TvWebpQuality { get; set; } = 85;
+
+        /// <summary>Photo viewer on TVs: ask Jellyfin for JPEG instead of WebP (in case the TV decodes JPEG faster).</summary>
+        public bool TvPreferJpeg { get; set; } = false;
+
         // Sweeper Backups
         public bool BackupBeforeSweep { get; set; } = true;
         public int MinImprovementPercentage { get; set; } = 5;
@@ -93,6 +102,8 @@ namespace Irukandji.ImageOptimizer.Configuration
             WebpQuality = Math.Clamp(WebpQuality, 1, 100);
             MobileJpegQuality = Math.Clamp(MobileJpegQuality, 1, 100);
             MobileWebpQuality = Math.Clamp(MobileWebpQuality, 1, 100);
+            TvJpegQuality = Math.Clamp(TvJpegQuality, 1, 100);
+            TvWebpQuality = Math.Clamp(TvWebpQuality, 1, 100);
             PngCompressionLevel = Math.Clamp(PngCompressionLevel, 0, 9);
             MinImprovementPercentage = Math.Clamp(MinImprovementPercentage, 0, 99);
 
@@ -100,6 +111,8 @@ namespace Irukandji.ImageOptimizer.Configuration
             MaxAvatarDimension = ClampDimension(MaxAvatarDimension);
             MaxClientDimension = ClampDimension(MaxClientDimension);
             MobileMaxDimension = ClampDimension(MobileMaxDimension);
+            TvMaxWidth = ClampDimension(TvMaxWidth);
+            TvMaxHeight = ClampDimension(TvMaxHeight);
             LibraryCoversWidth = ClampDimension(LibraryCoversWidth);
 
             if (BlacklistMatchLocation != "start" && BlacklistMatchLocation != "end")

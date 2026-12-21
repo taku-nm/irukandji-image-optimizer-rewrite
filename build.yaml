@@ -1,7 +1,7 @@
 # Jellyfin Plugin Repository Manager (jprm) metadata.
 name: "Irukandji Image Optimizer"
 guid: "a8d36d61-d8b4-4b3f-8c5c-bdc3b98d7122"
-version: "2.0.1.0"
+version: "2.1.0.0"
 targetAbi: "12.4.0.0"
 framework: "net10.0"
 owner: "taku-nm"
@@ -14,6 +14,7 @@ category: "General"
 artifacts:
   - "Irukandji.ImageOptimizer.dll"
 changelog: >
+  2.1.0.0: TV profile (TVs, set-top boxes, consoles; fits images inside 3840x2160, quality 85). The photo viewer is also optimised on plain-HTTP origins (no Sec-Fetch headers): an image Accept header from a request with a valid token counts as an image load.
   2.0.1.0: Photos opened in the web client's viewer (loaded through /Items/{id}/Download as an image) are served through Jellyfin's image engine with the usual caps; real downloads still get the original file.
   2.0.0.1: Plugin owner is now taku-nm.
   2.0.0.0: Jellyfin 12.4 / .NET 10. Admin-only API. Request rewriting instead of double

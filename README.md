@@ -19,8 +19,17 @@ Jellyfin already resizes, converts to WebP (when the client accepts it) and disk
 
 * **Quality cap.** The web client asks for `quality=96`, and a missing `quality` means 100 to Jellyfin. Irukandji lowers it to your setting (default JPEG 75 / WebP 60).
 * **Size cap.** Requests with no size, or a size larger than your cap (default 1920 px longest side), are scaled down proportionally.
-* **Mobile profile.** Phones and tablets get lower quality and a smaller cap (default 50 / 45 / 720 px). Android TV, Fire TV, Apple TV, Tizen/webOS and other big-screen clients are never treated as mobile. Responses carry `Vary: User-Agent` so reverse proxies cache correctly.
-* **Photo viewer.** For users who may download, the web client opens photos through `/Items/{id}/Download`, which sends the original file. When the browser loads that link as an image (`Sec-Fetch-Dest: image`), Irukandji serves the photo through Jellyfin's image engine with the same caps. The viewer's download button, and any other real download, still gets the original file. Setting: *Optimise photos opened in the viewer* (default on).
+* **Client profiles.** Each request gets the caps of its client, picked from the user agent:
+  * **TV** (webOS, Tizen, HbbTV, Android TV, Fire TV, BRAVIA, Chromecast, Roku, Apple TV, consoles): images fit inside 3840×2160 and are never upscaled (a 3:2 photo becomes 3240×2160), quality 85. Checked before mobile, because many TV user agents also say "Android".
+  * **Mobile** (phones and tablets): lower quality and a smaller cap (default 50 / 45 / 720 px).
+  * **Desktop**: everything else (default 75 / 60 / 1920 px).
+
+  Responses carry `Vary: User-Agent` so reverse proxies cache correctly.
+* **Photo viewer.** For users who may download, the web client opens photos through `/Items/{id}/Download`, which sends the original file. When the browser loads that link as an image, Irukandji serves the photo through Jellyfin's image engine with the caps of the client's profile. An image load is recognised by:
+  * `Sec-Fetch-Dest: image`, which browsers send on HTTPS and localhost; or
+  * on plain HTTP, where browsers send no `Sec-Fetch-*` headers (for example the webOS TV app on the LAN), an `Accept` header that starts with `image/` and contains no `text/html`. This only counts for requests that carry a valid Jellyfin token, so anonymous access is exactly as before.
+
+  The viewer's download button, `fetch()` calls (`Accept: */*`, such as a zoom script that swaps in the original), and the Android and iOS apps' downloads still get the original file. Setting: *Optimise photos opened in the viewer* (default on).
 * **Trickplay tiles** (optional, off by default): scrubbing-preview sheets are recompressed after Jellyfin has authorised the request. They keep their exact pixel size, and results are cached in memory.
 
 There is no second decode/encode and no extra memory cache, and Jellyfin's own cache keeps working.
@@ -36,6 +45,7 @@ Measured on a Jellyfin 12.4.0 server:
 | Photo opened in the web viewer (6000×4000 JPEG) | 4.51 MB | 125 KB (1920×1280 WebP) |
 | Same photo, phone | 4.51 MB | 20 KB (720×480 WebP) |
 | Same photo, viewer's download button | 4.51 MB | 4.51 MB (original, byte-identical) |
+| 6192×4128 photo in the viewer on an LG webOS TV over plain HTTP | 4.11 MB | 411 KB (3240×2160 WebP) |
 
 ### 2. Metadata downloads and uploads
 * Artwork downloaded by metadata providers is resized to the metadata cap (default 1920 px) and re-encoded before Jellyfin saves it. Opaque PNGs become JPEG unless the JPEG would be bigger. Transparent images become WebP (or stay PNG). Jellyfin names the file from the new content type, so extensions always match.
@@ -108,7 +118,7 @@ The version number lives in `build.yaml` and `Directory.Build.props`.
 
 * Skia cannot write progressive JPEGs; the *Progressive* setting is ignored.
 * For clients that do not accept WebP, Jellyfin keeps PNG sources as PNG, so the quality cap does not shrink them. The size cap still applies. (All current browsers accept WebP.)
-* Photo viewer: clients that don't send `Sec-Fetch-Dest` (old browsers, some native apps) still get the original file when opening a photo through `/Download`. Users without the download right are not affected: their viewer already uses the image endpoint, which is capped.
+* Photo viewer: a client that sends neither `Sec-Fetch-Dest` nor an image `Accept` header still gets the original file when opening a photo through `/Download`. Users without the download right are not affected: their viewer already uses the image endpoint, which is capped.
 * AVIF output is not offered: the Skia build in Jellyfin 12.4 has no AVIF encoder.
 
 ## License

@@ -18,13 +18,20 @@ public class PhotoViewerRewriteTests
         MobileWebpQuality = 45,
         MaxClientDimension = 1920,
         MobileMaxDimension = 720,
+        TvMaxWidth = 3840,
+        TvMaxHeight = 2160,
+        TvJpegQuality = 85,
+        TvWebpQuality = 85,
         EnableOnTheFlyTranscoding = true,
         OptimizePhotoViewer = true
     };
 
+    private const string ImgAccept = "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8";
+
     private sealed class Result
     {
-        public bool Rewritten;
+        public PhotoViewerDecision Decision;
+        public bool Rewritten => Decision == PhotoViewerDecision.Rewrite;
         public string Path;
         public Dictionary<string, string> Query;
         public int IsPhotoCalls;
@@ -38,7 +45,9 @@ public class PhotoViewerRewriteTests
         bool photo = true,
         bool webp = true,
         bool mobile = false,
-        PluginConfiguration cfg = null)
+        PluginConfiguration cfg = null,
+        string accept = ImgAccept,
+        ClientProfile? profile = null)
     {
         var headers = new HeaderDictionary();
         if (secFetchDest != null)
@@ -46,15 +55,20 @@ public class PhotoViewerRewriteTests
             headers["Sec-Fetch-Dest"] = secFetchDest;
         }
 
+        if (accept != null)
+        {
+            headers["Accept"] = accept;
+        }
+
         var r = new Result();
-        r.Rewritten = ImageRequestRewriter.TryRewritePhotoViewerDownload(
+        r.Decision = ImageRequestRewriter.DecidePhotoViewerDownload(
             method,
             path,
             headers,
             new QueryCollection(QueryHelpers.ParseQuery(query)),
             _ => { r.IsPhotoCalls++; return photo; },
             webp,
-            mobile,
+            profile ?? (mobile ? ClientProfile.Mobile : ClientProfile.Desktop),
             cfg ?? Cfg(),
             out var newPath,
             out var newQuery);
@@ -111,12 +125,66 @@ public class PhotoViewerRewriteTests
     [InlineData("document")]
     [InlineData("empty")]
     [InlineData("iframe")]
-    [InlineData(null)]
-    public void RealDownloads_AreUntouched(string dest)
+    public void SecFetchDestOtherThanImage_IsUntouched_EvenWithImageAccept(string dest)
     {
         var r = Run(secFetchDest: dest);
-        Assert.False(r.Rewritten);
+        Assert.Equal(PhotoViewerDecision.None, r.Decision);
         Assert.Null(r.Path);
+    }
+
+    // ---- No Sec-Fetch-* (plain-HTTP origins such as the LG webOS app) ----
+
+    [Fact]
+    public void NoSecFetch_ImageAccept_NeedsAValidToken()
+    {
+        var r = Run(secFetchDest: null);
+        Assert.Equal(PhotoViewerDecision.RewriteIfAuthenticated, r.Decision);
+        Assert.Equal("/Items/" + Id + "/Images/Primary", r.Path);
+        Assert.False(r.Query.ContainsKey("api_key"));
+    }
+
+    [Theory]
+    [InlineData("*/*")]                                                                         // fetch() default: the zoom add-on, curl, apps
+    [InlineData("text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8")] // download / navigation
+    [InlineData("text/html, image/gif, image/jpeg, *; q=.2, */*; q=.2")]                      // Java default
+    [InlineData(null)]                                                                          // OkHttp (Android app downloads)
+    public void NoSecFetch_NonImageAccept_IsUntouched(string accept)
+    {
+        var r = Run(secFetchDest: null, accept: accept);
+        Assert.Equal(PhotoViewerDecision.None, r.Decision);
+        Assert.Equal(0, r.IsPhotoCalls);
+    }
+
+    [Fact]
+    public void NoSecFetch_NonPhoto_IsUntouched()
+    {
+        Assert.Equal(PhotoViewerDecision.None, Run(secFetchDest: null, photo: false).Decision);
+    }
+
+    // ---- TV profile in the viewer ----
+
+    [Fact]
+    public void Tv_GetsTheFourKBox_AndTvQuality()
+    {
+        var r = Run(secFetchDest: null, profile: ClientProfile.Tv);
+        Assert.Equal("3840", r.Query["maxWidth"]);
+        Assert.Equal("2160", r.Query["maxHeight"]);
+        Assert.Equal("85", r.Query["quality"]);
+        Assert.False(r.Query.ContainsKey("format"));
+    }
+
+    [Fact]
+    public void Tv_PreferJpeg_AsksForJpegAtJpegQuality()
+    {
+        var cfg = Cfg();
+        cfg.TvPreferJpeg = true;
+        cfg.TvJpegQuality = 88;
+        var r = Run(profile: ClientProfile.Tv, cfg: cfg);
+        Assert.Equal("jpg", r.Query["format"]);
+        Assert.Equal("88", r.Query["quality"]);
+
+        // ...and only for TVs.
+        Assert.False(Run(cfg: cfg).Query.ContainsKey("format"));
     }
 
     [Fact]

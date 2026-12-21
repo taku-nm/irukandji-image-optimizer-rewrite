@@ -58,24 +58,22 @@ namespace Irukandji.ImageOptimizer.Middleware
         public static bool IsTrickplayTile(string method, string path) =>
             HttpMethods.IsGet(method) && TrickplayTilePath.IsMatch(path ?? string.Empty);
 
-        /// <summary>
-        /// Phones and tablets get the mobile profile. TVs and set-top boxes often run Android too,
-        /// but have big screens, so they are explicitly excluded.
-        /// </summary>
+        // Big-screen devices: TVs, set-top boxes, streaming sticks, consoles. Several of them say "Android" too,
+        // so this is checked before the mobile markers.
+        private static readonly Regex TvUserAgent = new Regex(
+            @"Web0S|webOS|SmartTV|SMART-TV|Tizen|HbbTV|BRAVIA|\bAFT[A-Z]|Android ?TV|GoogleTV|CrKey|Roku|AppleTV|tvOS|Xbox|PlayStation",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
+
+        /// <summary>TVs, set-top boxes and consoles (checked before the mobile markers).</summary>
+        public static bool IsTvUserAgent(string userAgent) =>
+            !string.IsNullOrEmpty(userAgent) && TvUserAgent.IsMatch(userAgent);
+
+        /// <summary>Phones and tablets. TV user agents never count as mobile, even when they say "Android".</summary>
         public static bool IsMobileUserAgent(string userAgent)
         {
-            if (string.IsNullOrEmpty(userAgent))
+            if (string.IsNullOrEmpty(userAgent) || IsTvUserAgent(userAgent))
             {
                 return false;
-            }
-
-            string[] bigScreens = { "Android TV", "AndroidTV", "GoogleTV", "SmartTV", "SMART-TV", "BRAVIA", "AFT", "Tizen", "Web0S", "webOS", "CrKey", "Roku", "AppleTV", "tvOS", "Xbox", "PlayStation" };
-            foreach (var marker in bigScreens)
-            {
-                if (userAgent.Contains(marker, StringComparison.OrdinalIgnoreCase))
-                {
-                    return false;
-                }
             }
 
             return userAgent.Contains("Mobile", StringComparison.OrdinalIgnoreCase)
@@ -84,21 +82,41 @@ namespace Irukandji.ImageOptimizer.Middleware
                 || userAgent.Contains("iPad", StringComparison.OrdinalIgnoreCase);
         }
 
-        public static bool IsMobileRequest(HttpRequest request, PluginConfiguration config)
+        public static ClientProfile GetClientProfile(string userAgent, IQueryCollection query, PluginConfiguration config)
         {
-            if (!config.EnableClientProfiling)
+            if (config == null || !config.EnableClientProfiling)
             {
-                return false;
+                return ClientProfile.Desktop;
             }
 
-            if (request.Query.TryGetValue("forceMobileProfile", out var fm)
-                && string.Equals(fm.ToString(), "true", StringComparison.OrdinalIgnoreCase))
+            if (IsTrue(query, "forceTvProfile"))
             {
-                return true;
+                return ClientProfile.Tv;
             }
 
-            return IsMobileUserAgent(request.Headers.UserAgent.ToString());
+            if (IsTrue(query, "forceMobileProfile"))
+            {
+                return ClientProfile.Mobile;
+            }
+
+            if (IsTvUserAgent(userAgent))
+            {
+                return ClientProfile.Tv;
+            }
+
+            return IsMobileUserAgent(userAgent) ? ClientProfile.Mobile : ClientProfile.Desktop;
         }
+
+        public static ClientProfile GetClientProfile(HttpRequest request, PluginConfiguration config) =>
+            GetClientProfile(request.Headers.UserAgent.ToString(), request.Query, config);
+
+        /// <summary>The size box and qualities for a profile. A box side of 0 means "no cap on that side".</summary>
+        public static ProfileLimits GetLimits(ClientProfile profile, PluginConfiguration config) => profile switch
+        {
+            ClientProfile.Tv => new ProfileLimits(config.TvMaxWidth, config.TvMaxHeight, config.TvJpegQuality, config.TvWebpQuality),
+            ClientProfile.Mobile => new ProfileLimits(config.MobileMaxDimension, config.MobileMaxDimension, config.MobileJpegQuality, config.MobileWebpQuality),
+            _ => new ProfileLimits(config.MaxClientDimension, config.MaxClientDimension, config.JpegQuality, config.WebpQuality)
+        };
 
         public static bool AcceptsWebp(HttpRequest request)
         {
@@ -107,22 +125,44 @@ namespace Irukandji.ImageOptimizer.Middleware
         }
 
         /// <summary>
-        /// jellyfin-web's photo viewer loads a photo through <c>/Items/{id}/Download</c> (the original file) whenever the
-        /// user may download. The viewer's download button uses the very same URL, so the two are told apart by
-        /// <c>Sec-Fetch-Dest</c>: the browser sends <c>image</c> only when the URL is loaded as an image.
-        /// Only then, and only for photos, the request is pointed at <c>/Items/{id}/Images/Primary</c> with the usual caps.
-        /// Images/Primary is anonymous in Jellyfin, so this widens no access. The original query (with its api_key)
-        /// is dropped.
+        /// True for the Accept header a browser sends when it loads a URL as an image (<c>&lt;img&gt;</c>, CSS):
+        /// the first media type listed is <c>image/…</c> and <c>text/html</c> appears nowhere.
+        /// Chrome <c>image/avif,image/webp,…,*/*;q=0.8</c>, Firefox <c>image/avif,image/webp,*/*</c>, Safari <c>image/webp,…</c> match.
+        /// <c>*/*</c> (fetch, curl, most apps), navigations and downloads (<c>text/html,…</c>), and Java's default
+        /// (<c>text/html, image/gif, …</c>) do not.
         /// </summary>
-        /// <returns>True when the request should be rewritten to <paramref name="newPath"/> + <paramref name="newQuery"/>.</returns>
-        public static bool TryRewritePhotoViewerDownload(
+        public static bool IsImageAccept(string accept)
+        {
+            if (string.IsNullOrWhiteSpace(accept) || accept.Contains("text/html", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            string first = accept.Split(',', 2)[0].Split(';', 2)[0].Trim();
+            return first.StartsWith("image/", StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
+        /// jellyfin-web's photo viewer loads a photo through <c>/Items/{id}/Download</c> (the original file) whenever the
+        /// user may download. The viewer's download button, and any app or script that fetches that URL, uses the very same
+        /// URL, so image loads are told apart by the request headers:
+        /// <list type="bullet">
+        /// <item><c>Sec-Fetch-Dest</c> present: only <c>image</c> counts (as in 2.0.1.0, token or not).</item>
+        /// <item><c>Sec-Fetch-Dest</c> absent (browsers omit it on plain-HTTP origins, e.g. a TV app on the LAN): an image
+        /// <c>Accept</c> header counts, but only for requests that carry a valid Jellyfin token, so anonymous access stays
+        /// exactly as it was. The token check is left to the caller (<see cref="PhotoViewerDecision.RewriteIfAuthenticated"/>).</item>
+        /// </list>
+        /// Matching photo requests are pointed at <c>/Items/{id}/Images/Primary</c> with the profile's caps; the original
+        /// query (with its token) is dropped.
+        /// </summary>
+        public static PhotoViewerDecision DecidePhotoViewerDownload(
             string method,
             string path,
             IHeaderDictionary headers,
             IQueryCollection query,
             Func<Guid, bool> isPhoto,
             bool acceptsWebp,
-            bool isMobile,
+            ClientProfile profile,
             PluginConfiguration config,
             out string newPath,
             out QueryString newQuery)
@@ -135,38 +175,58 @@ namespace Irukandji.ImageOptimizer.Middleware
                 || !config.OptimizePhotoViewer
                 || !HttpMethods.IsGet(method))
             {
-                return false;
+                return PhotoViewerDecision.None;
             }
 
             var match = DownloadPath.Match(path ?? string.Empty);
             if (!match.Success)
             {
-                return false;
+                return PhotoViewerDecision.None;
             }
 
-            if (!string.Equals(headers?["Sec-Fetch-Dest"].ToString(), "image", StringComparison.OrdinalIgnoreCase))
+            PhotoViewerDecision decision;
+            string fetchDest = headers?["Sec-Fetch-Dest"].ToString();
+            if (!string.IsNullOrEmpty(fetchDest))
             {
-                return false;
+                if (!string.Equals(fetchDest, "image", StringComparison.OrdinalIgnoreCase))
+                {
+                    return PhotoViewerDecision.None;
+                }
+
+                decision = PhotoViewerDecision.Rewrite;
+            }
+            else if (IsImageAccept(headers?["Accept"].ToString()))
+            {
+                decision = PhotoViewerDecision.RewriteIfAuthenticated;
+            }
+            else
+            {
+                return PhotoViewerDecision.None;
             }
 
-            if (query != null
-                && query.TryGetValue("bypassOptimizer", out var bypass)
-                && string.Equals(bypass.ToString(), "true", StringComparison.OrdinalIgnoreCase))
+            if (IsTrue(query, "bypassOptimizer"))
             {
-                return false;
+                return PhotoViewerDecision.None;
             }
 
             if (!Guid.TryParse(match.Groups["id"].Value, out var itemId) || isPhoto == null || !isPhoto(itemId))
             {
-                return false;
+                return PhotoViewerDecision.None;
             }
 
             string imagePath = match.Groups["prefix"].Value + "/Items/" + match.Groups["id"].Value + "/Images/Primary";
-            var rewritten = RewriteQuery(imagePath, new QueryCollection(), acceptsWebp, isMobile, config);
+
+            var baseQuery = new Dictionary<string, StringValues>(StringComparer.OrdinalIgnoreCase);
+            if (profile == ClientProfile.Tv && config.TvPreferJpeg)
+            {
+                baseQuery["format"] = "jpg";
+            }
+
+            var rewritten = RewriteQuery(imagePath, new QueryCollection(baseQuery), acceptsWebp, profile, config);
 
             newPath = imagePath;
-            newQuery = rewritten ?? QueryString.Empty;
-            return true;
+            newQuery = rewritten ?? QueryString.Create(baseQuery);
+            return decision;
         }
 
         /// <summary>
@@ -176,15 +236,15 @@ namespace Irukandji.ImageOptimizer.Middleware
             string path,
             IQueryCollection query,
             bool acceptsWebp,
-            bool isMobile,
+            ClientProfile profile,
             PluginConfiguration config)
         {
-            if (query.TryGetValue("bypassOptimizer", out var bypass)
-                && string.Equals(bypass.ToString(), "true", StringComparison.OrdinalIgnoreCase))
+            if (IsTrue(query, "bypassOptimizer"))
             {
                 return null;
             }
 
+            var limits = GetLimits(profile, config);
             var values = query.ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.OrdinalIgnoreCase);
             bool changed = false;
 
@@ -196,9 +256,7 @@ namespace Irukandji.ImageOptimizer.Middleware
 
             if (!outputIsPng)
             {
-                int target = outputIsWebp
-                    ? (isMobile ? config.MobileWebpQuality : config.WebpQuality)
-                    : (isMobile ? config.MobileJpegQuality : config.JpegQuality);
+                int target = outputIsWebp ? limits.WebpQuality : limits.JpegQuality;
 
                 // Jellyfin treats a missing quality as 100.
                 int requested = 100;
@@ -215,9 +273,8 @@ namespace Irukandji.ImageOptimizer.Middleware
                 }
             }
 
-            // --- Dimensions ---
-            int maxDim = isMobile ? config.MobileMaxDimension : config.MaxClientDimension;
-            if (maxDim > 0 && !LegacySizedPath.IsMatch(path ?? string.Empty))
+            // --- Dimensions: fit inside the profile's box (MaxWidth x MaxHeight), never upscale ---
+            if ((limits.MaxWidth > 0 || limits.MaxHeight > 0) && !LegacySizedPath.IsMatch(path ?? string.Empty))
             {
                 var present = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
                 foreach (var name in SizeParams)
@@ -232,17 +289,33 @@ namespace Irukandji.ImageOptimizer.Middleware
 
                 if (present.Count == 0)
                 {
-                    values["maxWidth"] = maxDim.ToString(CultureInfo.InvariantCulture);
-                    values["maxHeight"] = maxDim.ToString(CultureInfo.InvariantCulture);
+                    if (limits.MaxWidth > 0)
+                    {
+                        values["maxWidth"] = limits.MaxWidth.ToString(CultureInfo.InvariantCulture);
+                    }
+
+                    if (limits.MaxHeight > 0)
+                    {
+                        values["maxHeight"] = limits.MaxHeight.ToString(CultureInfo.InvariantCulture);
+                    }
+
                     changed = true;
                 }
                 else
                 {
-                    int largest = present.Values.Max();
-                    if (largest > maxDim)
+                    // One factor for every size parameter, so crop/fill ratios survive.
+                    double factor = 1.0;
+                    foreach (var kv in present)
                     {
-                        // Scale every size parameter by the same factor so crop/fill ratios survive.
-                        double factor = (double)maxDim / largest;
+                        int limit = IsHeightParam(kv.Key) ? limits.MaxHeight : limits.MaxWidth;
+                        if (limit > 0 && kv.Value > limit)
+                        {
+                            factor = Math.Min(factor, (double)limit / kv.Value);
+                        }
+                    }
+
+                    if (factor < 1.0)
+                    {
                         foreach (var kv in present)
                         {
                             int scaled = Math.Max(1, (int)Math.Round(kv.Value * factor));
@@ -261,5 +334,38 @@ namespace Irukandji.ImageOptimizer.Middleware
 
             return QueryString.Create(values.Select(kv => new KeyValuePair<string, StringValues>(kv.Key, kv.Value)));
         }
+
+        private static bool IsHeightParam(string name) =>
+            name.Equals("maxHeight", StringComparison.OrdinalIgnoreCase)
+            || name.Equals("fillHeight", StringComparison.OrdinalIgnoreCase)
+            || name.Equals("height", StringComparison.OrdinalIgnoreCase);
+
+        private static bool IsTrue(IQueryCollection query, string name) =>
+            query != null
+            && query.TryGetValue(name, out var v)
+            && string.Equals(v.ToString(), "true", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Which caps a request gets.</summary>
+    public enum ClientProfile
+    {
+        Desktop,
+        Mobile,
+        Tv
+    }
+
+    /// <summary>Box to fit inside (0 = no cap on that side) and output qualities for one profile.</summary>
+    public readonly record struct ProfileLimits(int MaxWidth, int MaxHeight, int JpegQuality, int WebpQuality);
+
+    public enum PhotoViewerDecision
+    {
+        /// <summary>Leave the request alone.</summary>
+        None,
+
+        /// <summary>Serve it through the image pipeline (Sec-Fetch-Dest: image).</summary>
+        Rewrite,
+
+        /// <summary>Serve it through the image pipeline only if the request carries a valid Jellyfin token.</summary>
+        RewriteIfAuthenticated
     }
 }

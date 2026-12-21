@@ -7,6 +7,7 @@ using Irukandji.ImageOptimizer.Logging;
 using Irukandji.ImageOptimizer.Services;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Library;
+using MediaBrowser.Controller.Net;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.Net.Http.Headers;
@@ -25,12 +26,18 @@ namespace Irukandji.ImageOptimizer.Middleware
         private readonly RequestDelegate _next;
         private readonly ImageOptimizerService _optimizer;
         private readonly ILibraryManager _libraryManager;
+        private readonly IAuthorizationContext _authorizationContext;
 
-        public ImageOptimizerMiddleware(RequestDelegate next, ImageOptimizerService optimizer, ILibraryManager libraryManager)
+        public ImageOptimizerMiddleware(
+            RequestDelegate next,
+            ImageOptimizerService optimizer,
+            ILibraryManager libraryManager,
+            IAuthorizationContext authorizationContext)
         {
             _next = next;
             _optimizer = optimizer;
             _libraryManager = libraryManager;
+            _authorizationContext = authorizationContext;
         }
 
         public async Task InvokeAsync(HttpContext context)
@@ -49,7 +56,7 @@ namespace Irukandji.ImageOptimizer.Middleware
             if (config.EnableOnTheFlyTranscoding && config.OptimizePhotoViewer && HttpMethods.IsGet(method)
                 && path.EndsWith("/Download", StringComparison.OrdinalIgnoreCase))
             {
-                TryRewritePhotoViewerDownload(context, path, config);
+                await TryRewritePhotoViewerDownloadAsync(context, path, config).ConfigureAwait(false);
                 await _next(context).ConfigureAwait(false);
                 return;
             }
@@ -91,8 +98,8 @@ namespace Irukandji.ImageOptimizer.Middleware
             try
             {
                 var request = context.Request;
-                bool isMobile = ImageRequestRewriter.IsMobileRequest(request, config);
-                var rewritten = ImageRequestRewriter.RewriteQuery(path, request.Query, ImageRequestRewriter.AcceptsWebp(request), isMobile, config);
+                var profile = ImageRequestRewriter.GetClientProfile(request, config);
+                var rewritten = ImageRequestRewriter.RewriteQuery(path, request.Query, ImageRequestRewriter.AcceptsWebp(request), profile, config);
                 if (rewritten.HasValue)
                 {
                     request.QueryString = rewritten.Value;
@@ -115,28 +122,46 @@ namespace Irukandji.ImageOptimizer.Middleware
         }
 
         /// <summary>
-        /// Photo viewer: a browser loading <c>/Items/{id}/Download</c> as an image (Sec-Fetch-Dest: image) gets the photo
-        /// through Jellyfin's image engine instead of the original file. Anything else passes through untouched.
+        /// Photo viewer: a browser loading <c>/Items/{id}/Download</c> as an image gets the photo through Jellyfin's image
+        /// engine instead of the original file. Image loads are recognised by <c>Sec-Fetch-Dest: image</c>, or, when the
+        /// browser sends no <c>Sec-Fetch-*</c> headers (plain HTTP), by an image <c>Accept</c> header plus a valid token.
+        /// Anything else passes through untouched.
         /// </summary>
-        private void TryRewritePhotoViewerDownload(HttpContext context, string path, PluginConfiguration config)
+        private async Task TryRewritePhotoViewerDownloadAsync(HttpContext context, string path, PluginConfiguration config)
         {
             try
             {
                 var request = context.Request;
-                bool isMobile = ImageRequestRewriter.IsMobileRequest(request, config);
-                if (!ImageRequestRewriter.TryRewritePhotoViewerDownload(
-                        request.Method,
-                        path,
-                        request.Headers,
-                        request.Query,
-                        id => _libraryManager?.GetItemById(id) is Photo,
-                        ImageRequestRewriter.AcceptsWebp(request),
-                        isMobile,
-                        config,
-                        out var newPath,
-                        out var newQuery))
+                var profile = ImageRequestRewriter.GetClientProfile(request, config);
+                var decision = ImageRequestRewriter.DecidePhotoViewerDownload(
+                    request.Method,
+                    path,
+                    request.Headers,
+                    request.Query,
+                    id => _libraryManager?.GetItemById(id) is Photo,
+                    ImageRequestRewriter.AcceptsWebp(request),
+                    profile,
+                    config,
+                    out var newPath,
+                    out var newQuery);
+
+                if (decision == PhotoViewerDecision.None)
                 {
                     return;
+                }
+
+                if (decision == PhotoViewerDecision.RewriteIfAuthenticated)
+                {
+                    // Same token rules as Jellyfin itself (ApiKey, and api_key / X-Emby-Token when legacy authorization
+                    // is enabled). This overload does not cache its result on the request, so Jellyfin's own
+                    // authentication later runs exactly as before.
+                    var auth = _authorizationContext == null
+                        ? null
+                        : await _authorizationContext.GetAuthorizationInfo(request).ConfigureAwait(false);
+                    if (auth == null || !auth.IsAuthenticated)
+                    {
+                        return;
+                    }
                 }
 
                 request.Path = newPath;
@@ -154,7 +179,7 @@ namespace Irukandji.ImageOptimizer.Middleware
                     return Task.CompletedTask;
                 });
 
-                PluginLogger.LogDebug($"Photo viewer download {path} served through the image pipeline");
+                PluginLogger.LogDebug($"Photo viewer download {path} served through the image pipeline ({profile}, {decision})");
             }
             catch (Exception ex)
             {
@@ -174,7 +199,7 @@ namespace Irukandji.ImageOptimizer.Middleware
                 return;
             }
 
-            bool isMobile = ImageRequestRewriter.IsMobileRequest(context.Request, config);
+            var profile = ImageRequestRewriter.GetClientProfile(context.Request, config);
             // Swap the body feature (not just Response.Body) so nothing downstream can start the real response.
             var originalFeature = context.Features.Get<IHttpResponseBodyFeature>();
             using var buffer = new MemoryStream();
@@ -201,11 +226,11 @@ namespace Irukandji.ImageOptimizer.Middleware
                 try
                 {
                     string validator = response.Headers.LastModified.ToString() + "|" + payload.Length;
-                    string key = path.ToLowerInvariant() + "|m=" + isMobile;
+                    string key = path.ToLowerInvariant() + "|p=" + profile;
 
                     if (!TrickplayCache.TryGet(key, validator, out var entry))
                     {
-                        var result = _optimizer.OptimizeTrickplayImage(payload, isMobile);
+                        var result = _optimizer.OptimizeTrickplayImage(payload, profile);
                         entry = new TrickplayCache.Entry
                         {
                             Data = result != null && result.Data.Length < payload.Length ? result.Data : null,

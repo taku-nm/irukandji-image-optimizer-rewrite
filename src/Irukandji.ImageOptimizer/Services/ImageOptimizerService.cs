@@ -121,15 +121,13 @@ namespace Irukandji.ImageOptimizer.Services
         /// Trickplay tile sheets: same format and exact same pixel size, otherwise the tile offsets
         /// Jellyfin stores in its database stop lining up.
         /// </summary>
-        public OptimizeResult OptimizeTrickplayImage(byte[] input, bool mobile)
+        public OptimizeResult OptimizeTrickplayImage(byte[] input, Middleware.ClientProfile profile)
         {
             var config = GetConfig();
             var options = OptimizeOptions.FromConfig(config, 0, preserveFormat: true);
-            if (mobile && config.EnableClientProfiling)
-            {
-                options.JpegQuality = config.MobileJpegQuality;
-                options.WebpQuality = config.MobileWebpQuality;
-            }
+            var limits = Middleware.ImageRequestRewriter.GetLimits(profile, config);
+            options.JpegQuality = limits.JpegQuality;
+            options.WebpQuality = limits.WebpQuality;
 
             return Optimize(input, options);
         }
